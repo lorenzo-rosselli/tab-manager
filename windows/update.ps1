@@ -3,7 +3,7 @@
 | Tab Manager – aggiornamento automatico (lo avvia tab-manager.ps1)
 |--------------------------------------------------------------------------
 | All'avvio, tab-manager.ps1 chiede a GitHub qual è l'ultima Release pubblicata. Se è diversa da
-| quella installata (scritta in windows\version.txt), apre questa finestra, che:
+| quella installata (scritta in windows\version.txt), avvia questo script, che:
 |  1. scarica lo ZIP della Release da GitHub e lo estrae in una cartella temporanea;
 |  2. copia la versione attuale dell'app in %LOCALAPPDATA%\TabManager\versione-precedente
 |     (senza node_modules), per rimetterla a posto se l'aggiornamento non riesce;
@@ -14,9 +14,11 @@
 |  4. esegue setup.ps1 della nuova versione (librerie, interfaccia, copia di sicurezza del
 |     database e migrate), scrive la nuova versione in version.txt e le note della Release in
 |     storage\app\private\update-notes.json (l'app le mostra una volta in una finestra) e apre l'app.
-| Mentre lavora mostra la finestrella "Aggiornamento di Tab Manager in corso…" (splash.ps1) con il
-| passaggio in corso; la finestra del terminale parte ridotta a icona (la apre così tab-manager.ps1)
-| e si riapre da sola, con l'errore, solo se l'aggiornamento non riesce.
+| Gira senza finestra del terminale (tab-manager.ps1 lo avvia con conhost.exe --headless, come il
+| collegamento avvia l'app): si vede solo la finestrella "Aggiornamento di Tab Manager in corso…"
+| (splash.ps1) con il passaggio in corso. Tutti i messaggi, anche quelli di setup.ps1, finiscono in
+| %LOCALAPPDATA%\TabManager\aggiornamento.log (riscritto a ogni aggiornamento); se l'aggiornamento
+| non riesce, una finestra di messaggio mostra l'errore e dice dov'è il file.
 | Se qualcosa va storto rimette la versione precedente e apre quella: al prossimo avvio riprova.
 | Sul computer di sviluppo (cartella con .git) l'aggiornamento non parte mai: lì si usa git.
 #>
@@ -27,27 +29,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Disattiva la "Modifica rapida" di questa finestra del terminale. Con la modifica rapida accesa, un
-# clic nella finestra inizia una selezione di testo e Windows mette in pausa lo script finché non si
-# preme un tasto: sembra bloccato. Vale solo per questa finestra; se non riesce, si va avanti lo stesso.
-try {
-    Add-Type -Namespace TabManager -Name ConsoleMode -MemberDefinition @'
-[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int nStdHandle);
-[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr hConsole, out uint mode);
-[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr hConsole, uint mode);
-[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
-[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-'@
-    $consoleInput = [TabManager.ConsoleMode]::GetStdHandle(-10)   # STD_INPUT_HANDLE
-    $consoleMode = [uint32] 0
-    if ([TabManager.ConsoleMode]::GetConsoleMode($consoleInput, [ref] $consoleMode)) {
-        # toglie ENABLE_QUICK_EDIT_MODE (0x40); ENABLE_EXTENDED_FLAGS (0x80) serve perché la modifica valga
-        [void] [TabManager.ConsoleMode]::SetConsoleMode($consoleInput, ($consoleMode -band -bnot 0x40) -bor 0x80)
-    }
-} catch {
-}
-
 $ProgressPreference = 'SilentlyContinue'   # la barra di Invoke-WebRequest rallenterebbe molto il download
 
 $repo = 'lorenzo-rosselli/tab-manager'
@@ -55,7 +36,7 @@ $root = Split-Path -Parent $PSScriptRoot   # cartella dell'app
 $versionFile = Join-Path $PSScriptRoot 'version.txt'
 $work = Join-Path $env:TEMP 'TabManager-update'
 $previous = Join-Path $env:LOCALAPPDATA 'TabManager\versione-precedente'
-$Host.UI.RawUI.WindowTitle = 'Aggiornamento di Tab Manager'
+$log = Join-Path $env:LOCALAPPDATA 'TabManager\aggiornamento.log'
 $splash = $null
 $version = $Tag.TrimStart('v')
 
@@ -66,16 +47,12 @@ function Show-Progress([string] $step) {
     Set-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $version – $step"
 }
 
-# Riapre la finestra del terminale (partita ridotta a icona) e la porta davanti, per leggere l'errore.
-function Show-Console {
-    try {
-        $window = [TabManager.ConsoleMode]::GetConsoleWindow()
-        if ($window -ne [IntPtr]::Zero) {
-            [void] [TabManager.ConsoleMode]::ShowWindow($window, 9)   # SW_RESTORE
-            [void] [TabManager.ConsoleMode]::SetForegroundWindow($window)
-        }
-    } catch {
-    }
+# Registro dell'aggiornamento: tutto ciò che lo script scrive (Write-Host) finisce nel file, perché
+# non c'è nessuna finestra del terminale in cui leggerlo. Se non si riesce, si va avanti lo stesso.
+try {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null
+    Start-Transcript -Path $log -Force | Out-Null
+} catch {
 }
 
 function Write-Step([string] $text) {
@@ -141,7 +118,7 @@ try {
     $splash = Start-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $version" 30
 
     Write-Host "Aggiornamento di Tab Manager alla versione $Tag" -ForegroundColor White
-    Write-Host 'Ci vuole qualche minuto. Non chiudere questa finestra: alla fine Tab Manager si apre da solo.'
+    Write-Host 'Ci vuole qualche minuto: alla fine Tab Manager si apre da solo.'
     Write-Host 'I brani non vengono toccati.'
 
     # 1. Download ed estrazione
@@ -175,9 +152,16 @@ try {
 
     # 4. Librerie, interfaccia e database, con lo setup.ps1 della nuova versione
     Show-Progress 'librerie, interfaccia e database (qualche minuto)…'
-    & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'windows\setup.ps1') -NoLaunch
+    # I messaggi di setup.ps1 (e di composer e npm) passano da Out-Host, così finiscono nel registro.
+    # Con 2>&1 Windows PowerShell trasforma in errori le righe che i programmi scrivono su stderr
+    # (composer ci scrive anche i messaggi normali): qui non devono fermare lo script, conta solo
+    # il codice di uscita.
+    & {
+        $ErrorActionPreference = 'Continue'
+        & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'windows\setup.ps1') -NoLaunch 2>&1 | Out-Host
+    }
     if ($LASTEXITCODE -ne 0) {
-        throw "La preparazione della nuova versione non è riuscita (vedi i messaggi sopra)."
+        throw 'La preparazione della nuova versione non è riuscita.'
     }
 
     [System.IO.File]::WriteAllText($versionFile, $Tag)
@@ -211,25 +195,35 @@ try {
     # La finestrella resta finché compare quella di tab-manager.ps1 ("Avvio di Tab Manager…").
     Start-Sleep -Seconds 3
     Stop-Splash
+    try { Stop-Transcript | Out-Null } catch { }
     exit 0
 } catch {
-    Stop-Splash
-    Show-Console
+    $message = $_.Exception.Message
     Write-Host ''
     Write-Host 'Aggiornamento non riuscito:' -ForegroundColor Red
-    Write-Host $_.Exception.Message -ForegroundColor Red
+    Write-Host $message -ForegroundColor Red
+
+    # Si rimette la versione precedente con la finestrella ancora aperta, poi si spiega cosa è successo.
+    $restored = "Tab Manager resta alla versione di prima e al prossimo avvio riproverà l'aggiornamento."
     if ($saved) {
+        Set-Splash 'Aggiornamento non riuscito' 'ripristino della versione precedente…'
         try {
             Invoke-Mirror $previous $root @('node_modules')
             Write-Host 'Ho rimesso la versione precedente: Tab Manager funziona come prima.' -ForegroundColor Yellow
         } catch {
             Write-Host "Non sono riuscito a rimettere la versione precedente: è in $previous" -ForegroundColor Red
-            Write-Host 'Rilancia "Installa Tab Manager.cmd" oppure scarica di nuovo l''app da GitHub.' -ForegroundColor Red
+            $restored = "Non sono riuscito a rimettere la versione precedente (è in $previous).`n" +
+                'Rilancia "Installa Tab Manager.cmd" oppure scarica di nuovo l''app da GitHub.'
         }
     }
     Write-Host 'Al prossimo avvio l''aggiornamento verrà riprovato.'
-    Write-Host ''
-    Read-Host 'Premi Invio per aprire Tab Manager' | Out-Null
+    try { Stop-Transcript | Out-Null } catch { }
+    Stop-Splash
+
+    [System.Windows.MessageBox]::Show(
+        "L'aggiornamento alla versione $version non è riuscito:`n$message`n`n$restored`n`n" +
+        "I dettagli sono nel file:`n$log`n`nPremi OK per aprire Tab Manager.",
+        'Tab Manager', 'OK', 'Warning') | Out-Null
     Exit-Lock   # tab-manager.ps1 deve poterlo prendere
     Start-App
     exit 1
