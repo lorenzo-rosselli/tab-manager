@@ -7,7 +7,7 @@
 
 ## 1. Descrizione del programma
 
-**Tab Manager** è una piccola applicazione web, personale e locale, per **scrivere, archiviare ed esportare in Word (.docx) tabulature per basso e chitarra** e parti per voce.
+**Tab Manager** è una piccola applicazione web, personale e locale, per **scrivere, archiviare ed esportare in Word (.docx) tabulature per basso e chitarra** e parti per voce (anche con gli accordi).
 
 L'app **non cerca e non genera** le tabulature da sola. È l'utente che le scrive o le incolla su un **foglio** che è già il documento Word finale (stessa pagina, stessa formattazione), e l'app lo archivia e lo esporta in .docx, pronto da stampare o da modificare.
 
@@ -164,8 +164,8 @@ React, Vue, Livewire, Inertia, Alpine.js, starter kit con autenticazione, MySQL/
 | `artist` | `string(255)` | sì | Artista del brano (es. Queen) |
 | `title` | `string(255)` | sì | Titolo del brano (es. Another One Bites the Dust) |
 | `band` | `string(255)`, nullable | no | Il gruppo con cui si suona il brano |
-| `instrument` | `string(10)`: valori `bass` / `guitar` / `voice` | sì | Strumento |
-| `strings` | `unsignedTinyInteger`, nullable | no | Numero di corde: 4 o 5 per il basso, 6 per la chitarra; vuoto per la voce |
+| `instrument` | `string(10)`: valori `bass` / `guitar` / `voice` / `chords` | sì | Strumento |
+| `strings` | `unsignedTinyInteger`, nullable | no | Numero di corde: 4 o 5 per il basso, 6 per la chitarra; vuoto per la voce e per voce + accordi |
 | `show_instrument` | `boolean`, default `false` | sì | Scrivere lo strumento nella seconda riga del foglio |
 | `show_band` | `boolean`, default `false` | sì | Scrivere il gruppo nella seconda riga del foglio |
 | `tab` | `longText` | sì | Il **foglio**: documento formattato in formato JSON di Tiptap (vedi sotto) |
@@ -213,9 +213,9 @@ Sa trattare il foglio lato server:
 - `toHtml($doc)`: HTML del foglio per l'anteprima, con l'escaping di tutto il testo (`e()`) e solo valori ammessi negli stili: sicuro da stampare con `{!! !!}`. Prima di un paragrafo con `pageBreakBefore` scrive `<div class="tab-page-break" data-page-break>` (invisibile), che l'impaginazione usa per andare a pagina nuova. Un paragrafo vuoto diventa `<p><br></p>` con il suo `font-family` e `font-size`, se li ha, così nell'anteprima è alto come nel foglio.
 
 ### Enum `App\Enums\Instrument`
-- Casi `Bass = 'bass'`, `Guitar = 'guitar'` e `Voice = 'voice'`.
-- Metodo `label()` che restituisce "Basso" / "Chitarra" / "Voce".
-- Metodo `tunings()`: i numeri di corde che si possono scegliere, ognuno con l'accordatura standard dalla corda più acuta alla più grave (l'ordine delle righe di una tabulatura): basso `4 => G D A E` e `5 => G D A E B`; chitarra `6 => e B G D A E` (la "e" minuscola è il Mi acuto, come si usa nelle tablature); voce nessuno. Metodo `strings()`: solo i numeri (`[4, 5]`, `[6]`, `[]`). Metodo `defaultStrings()`: il numero proposto, cioè il primo di `tunings()` (basso 4, chitarra 6, voce null).
+- Casi `Bass = 'bass'`, `Guitar = 'guitar'`, `Voice = 'voice'` e `VoiceChords = 'chords'` (voce con gli accordi; il valore sta nei 10 caratteri della colonna).
+- Metodo `label()` che restituisce "Basso" / "Chitarra" / "Voce" / "Voce + Accordi".
+- Metodo `tunings()`: i numeri di corde che si possono scegliere, ognuno con l'accordatura standard dalla corda più acuta alla più grave (l'ordine delle righe di una tabulatura): basso `4 => G D A E` e `5 => G D A E B`; chitarra `6 => e B G D A E` (la "e" minuscola è il Mi acuto, come si usa nelle tablature); voce e voce + accordi nessuno. Metodo `strings()`: solo i numeri (`[4, 5]`, `[6]`, `[]`, `[]`). Metodo `defaultStrings()`: il numero proposto, cioè il primo di `tunings()` (basso 4, chitarra 6, voce e voce + accordi null).
 - È l'unico punto in cui sono elencati gli strumenti e le loro corde: select del form, validazione e ricerca li leggono da qui.
 
 ### Altro
@@ -251,7 +251,7 @@ Route::get('backup', BackupController::class)->name('backup');
 ### Controller `App\Http\Controllers\SongController`
 - `store` e `update` salvano `$request->songData()` (vedi sezione 6) e fanno un redirect all'anteprima con un **messaggio flash** (`->with('status', ...)`): "Brano salvato.", "Modifiche salvate."; `destroy` torna all'elenco con "Brano eliminato.".
 - `index(Request $request)`:
-  - **ricerca** `?q=testo`: mostra i brani che contengono il testo nell'artista, nel titolo, nel gruppo o nel nome dello strumento (`where`/`orWhere` con `like`, raggruppati in un `where(function ...)`). Lo strumento è salvato come `bass`/`guitar`/`voice`: si cercano i casi di `Instrument` la cui etichetta ("Basso", "Chitarra", "Voce") contiene il testo e si aggiunge `orWhereIn('instrument', ...)`, così "basso" o "chit" trovano i brani giusti;
+  - **ricerca** `?q=testo`: mostra i brani che contengono il testo nell'artista, nel titolo, nel gruppo o nel nome dello strumento (`where`/`orWhere` con `like`, raggruppati in un `where(function ...)`). Lo strumento è salvato come `bass`/`guitar`/`voice`/`chords`: si cercano i casi di `Instrument` la cui etichetta ("Basso", "Chitarra", "Voce", "Voce + Accordi") contiene il testo e si aggiunge `orWhereIn('instrument', ...)`, così "basso", "chit" o "accordi" trovano i brani giusti ("voce" trova sia la voce sia voce + accordi);
   - **ordinamento multiplo** `?sort=artist,-title`: lista di colonne separate da virgole, nell'ordine di priorità; il `-` davanti indica l'ordine decrescente. Chiavi ammesse (costante `SORTABLE`, che fa da lista bianca e dà l'ordine delle colonne): `artist`, `title`, `band`, `instrument`, `date` (→ `updated_at`). **Ordine predefinito**: senza `sort` (anche durante una ricerca) l'elenco va per `updated_at` decrescente, `latest('updated_at')`: in cima il brano modificato più di recente. Non compare nella riga "Ordinato per:" né con le frecce delle intestazioni: è l'ordine normale della tabella, e togliendo tutti gli ordinamenti si torna lì. In SQLite i gruppi vuoti (NULL) vengono prima in ordine crescente;
   - metodi privati: `parseSorts()` (testo → array colonna => direzione), `sortParam()` (l'inverso), `sortColumns()` (per ogni intestazione: etichetta, stato attuale, posizione e link del clic successivo).
 - `download(Song $song, TabDocxGenerator $generator)`: vedi sezione 7.
@@ -293,8 +293,8 @@ Route::get('backup', BackupController::class)->name('backup');
 ### Form (`songs/_form.blade.php`)
 - I campi sono su due colonne, in quest'ordine: **Artista originale**, **Titolo** / **Strumento**, **Corde** / **Il mio gruppo** (da solo nella colonna di sinistra). "Artista originale" è chi ha fatto il brano, "Il mio gruppo" la band con cui lo suona l'utente: le stesse etichette sono usate nell'intestazione dell'elenco (costante `SORTABLE` del controller), nell'anteprima e nei messaggi di errore.
 - `artist`, `title`: input di testo.
-- `instrument`: select (Basso / Chitarra / Voce), costruita da `Instrument::cases()`, con accanto la spunta **"Mostra nel foglio"** (`show_instrument`).
-- `strings`: select **"Corde"**, accanto allo strumento, con le voci "—" e "4 corde", "5 corde", "6 corde" (da `Instrument::tunings()`; ogni voce ha `data-instrument` e `data-tuning` con le corde, es. `"G D A E"`), senza i nomi degli strumenti. Lo script dell'editor mostra solo le voci dello strumento scelto: basso "4 corde" e "5 corde", chitarra "6 corde"; con la voce resta solo "—" e il menu è disattivato. Il valore proposto è `defaultStrings()` (basso 4, chitarra 6): per un brano nuovo, per un brano senza numero di corde e quando si cambia strumento. Serve solo per il pulsante "Inserisci tabulatura vuota": non compare nel foglio, nell'elenco, nell'anteprima né nel Word.
+- `instrument`: select (Basso / Chitarra / Voce / Voce + Accordi), costruita da `Instrument::cases()`, con accanto la spunta **"Mostra nel foglio"** (`show_instrument`).
+- `strings`: select **"Corde"**, accanto allo strumento, con le voci "—" e "4 corde", "5 corde", "6 corde" (da `Instrument::tunings()`; ogni voce ha `data-instrument` e `data-tuning` con le corde, es. `"G D A E"`), senza i nomi degli strumenti. Lo script dell'editor mostra solo le voci dello strumento scelto: basso "4 corde" e "5 corde", chitarra "6 corde"; con la voce e con voce + accordi resta solo "—" e il menu è disattivato. Il valore proposto è `defaultStrings()` (basso 4, chitarra 6): per un brano nuovo, per un brano senza numero di corde e quando si cambia strumento. Serve solo per il pulsante "Inserisci tabulatura vuota": non compare nel foglio, nell'elenco, nell'anteprima né nel Word.
 - `band`: input di testo "Il mio gruppo (facoltativo)", con accanto la spunta **"Mostra nel foglio"** (`show_band`).
 - Le spunte sono caselle precedute da un campo nascosto con valore `0` (inviato quando la casella è vuota).
 - **Il foglio** (`tab`) è esattamente il documento Word che verrà scaricato. È composto da:
@@ -332,7 +332,7 @@ Con una Form Request `App\Http\Requests\SongRequest` (`authorize()` restituisce 
 'artist'          => ['required', 'string', 'max:255'],
 'title'           => ['required', 'string', 'max:255'],
 'band'            => ['nullable', 'string', 'max:255'],
-'instrument'      => ['required', Rule::in(array_column(Instrument::cases(), 'value'))], // bass, guitar, voice
+'instrument'      => ['required', Rule::in(array_column(Instrument::cases(), 'value'))], // bass, guitar, voice, chords
 'strings'         => ['nullable', Rule::in(Instrument::tryFrom($this->input('instrument'))?->strings() ?? [])],
 'show_instrument' => ['required', 'boolean'],
 'show_band'       => ['required', 'boolean'],
@@ -340,8 +340,8 @@ Con una Form Request `App\Http\Requests\SongRequest` (`authorize()` restituisce 
 ```
 
 - La regola del foglio è una **closure**: decodifica il JSON e, se non contiene almeno un carattere, fallisce con il messaggio di `required` ("Il campo tabulatura è obbligatorio.").
-- `strings` ammette solo i numeri di corde dello strumento scelto (basso 4 o 5, chitarra 6); con la voce, o con uno strumento non valido, nessun numero.
-- Il metodo `songData()` restituisce i dati validati con `tab` già decodificato in array, pronto per il modello, e `strings`, se non è arrivato, uguale a `defaultStrings()` dello strumento (con la voce il menu è disattivato e il browser non lo invia: diventa null, e in modifica non resta il numero vecchio).
+- `strings` ammette solo i numeri di corde dello strumento scelto (basso 4 o 5, chitarra 6); con la voce, con voce + accordi o con uno strumento non valido, nessun numero.
+- Il metodo `songData()` restituisce i dati validati con `tab` già decodificato in array, pronto per il modello, e `strings`, se non è arrivato, uguale a `defaultStrings()` dello strumento (con la voce e con voce + accordi il menu è disattivato e il browser non lo invia: diventa null, e in modifica non resta il numero vecchio).
 - I messaggi di errore sono in italiano grazie a `APP_LOCALE=it` e al file di traduzione **`lang/it/validation.php`**, scritto a mano: contiene solo le regole usate (`required`, `string`, `in`, `boolean`, `json`, `max.string`) e, in `attributes`, i nomi italiani dei campi (artista originale, titolo, il mio gruppo, strumento, numero di corde, mostra strumento, mostra gruppo, tabulatura). Per le regole non tradotte Laravel usa l'inglese (`APP_FALLBACK_LOCALE=en`).
 
 ---
