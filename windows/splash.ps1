@@ -55,8 +55,13 @@ function Start-Splash([string] $text, [string] $detail = '', [int] $minutes = 2)
             $state.MessageBlock = $state.Window.FindName('Message')
             $state.DetailBlock = $state.Window.FindName('Detail')
             $state.Started = Get-Date
+            # L'icona si legge tutta in memoria: caricata dal percorso, WPF terrebbe aperto il file finché
+            # lo script è in esecuzione, e update.ps1 non potrebbe sostituire tab-manager.ico.
             try {
-                $state.Window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri] $state.Icon)
+                $stream = New-Object System.IO.MemoryStream(, [System.IO.File]::ReadAllBytes($state.Icon))
+                $state.Window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create(
+                    $stream, [System.Windows.Media.Imaging.BitmapCreateOptions]::None,
+                    [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
             } catch {
             }
 
