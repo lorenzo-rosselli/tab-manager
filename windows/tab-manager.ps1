@@ -200,12 +200,11 @@ try {
         $latest = Get-LatestRelease
         $installed = if (Test-Path $versionFile) { (Get-Content $versionFile -Raw).Trim() } else { '' }
         if ($latest -and $latest -ne $installed) {
-            # update.ps1 mostra la sua finestrella con lo stesso messaggio e i passaggi; la sua finestra
-            # del terminale parte ridotta a icona (conhost.exe: la console classica di Windows, che si
-            # può ridurre e riaprire) e si riapre da sola solo se l'aggiornamento non riesce.
+            # update.ps1 gira senza finestra del terminale (conhost.exe --headless, come il collegamento
+            # avvia questo script) e mostra la sua finestrella con lo stesso messaggio e i passaggi.
             Set-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $($latest.TrimStart('v'))"
-            Start-Process -FilePath (Join-Path $env:WINDIR 'System32\conhost.exe') -WindowStyle Minimized -ArgumentList `
-                "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'update.ps1')`" -Tag `"$latest`""
+            Start-Process -FilePath (Join-Path $env:WINDIR 'System32\conhost.exe') -ArgumentList `
+                "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'update.ps1')`" -Tag `"$latest`""
             Exit-Lock   # update.ps1 lo prende e lo tiene finché l'aggiornamento non è finito
             # La finestrella resta finché compare quella di update.ps1 (stesso posto, stesso messaggio).
             Start-Sleep -Seconds 3

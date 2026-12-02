@@ -127,6 +127,12 @@ try {
         Write-Host "Cancellato: $previous"
     }
 
+    # Registro dell'ultimo aggiornamento automatico (update.ps1).
+    $updateLog = Join-Path $appDataDir 'aggiornamento.log'
+    if (Test-Path $updateLog) {
+        Remove-Item -LiteralPath $updateLog -Force -ErrorAction SilentlyContinue
+    }
+
     # 4. Archivio dei brani: non si tocca. Si dice solo dov'è (dal .env, come in setup.ps1).
     $database = Get-EnvValue 'DB_DATABASE'
     if (-not $database) {
