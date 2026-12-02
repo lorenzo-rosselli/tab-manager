@@ -63,8 +63,12 @@ function Write-Step([string] $text) {
 # Copia "a specchio" da $from a $to (i file che in $from non ci sono vengono tolti da $to).
 # Le cartelle da escludere si passano sia con il percorso di origine sia con quello di arrivo,
 # così robocopy non le copia e non le cancella.
+# Un file appena scritto può restare bloccato per qualche secondo (antivirus, OneDrive, indicizzazione
+# di Windows): robocopy riprova fino a 10 volte, aspettando 3 secondi. Non elenca i file copiati
+# (/NFL /NDL), ma scrive sempre quelli che non riesce a copiare, con il motivo: passano da Out-Host,
+# così finiscono nel registro dell'aggiornamento.
 function Invoke-Mirror([string] $from, [string] $to, [string[]] $skipDirs, [string[]] $skipFiles) {
-    $options = @('/MIR', '/R:2', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
+    $options = @('/MIR', '/R:10', '/W:3', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
     if ($skipDirs) {
         $options += '/XD'
         foreach ($dir in $skipDirs) {
@@ -74,9 +78,9 @@ function Invoke-Mirror([string] $from, [string] $to, [string[]] $skipDirs, [stri
     if ($skipFiles) {
         $options += @('/XF') + $skipFiles
     }
-    & robocopy.exe $from $to @options | Out-Null
+    & robocopy.exe $from $to @options | Out-Host
     if ($LASTEXITCODE -ge 8) {   # da 0 a 7 vuol dire riuscito
-        throw "Copia dei file non riuscita (robocopy, codice $LASTEXITCODE)."
+        throw "Copia dei file non riuscita (robocopy, codice $LASTEXITCODE): alcuni file erano bloccati o non scrivibili."
     }
 }
 
