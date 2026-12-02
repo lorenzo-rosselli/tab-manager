@@ -1050,3 +1050,18 @@ if (element) {
 
     refreshToolbar();
 }
+
+// Ctrl+S (Cmd+S su Mac) nel form: invia il form come il pulsante Salva. L'ascoltatore è sulla finestra in fase
+// di cattura, così arriva per primo anche con il cursore nel foglio, e preventDefault impedisce al browser di
+// aprire la finestra di salvataggio della pagina.
+const saveButton = document.getElementById('form-save');
+
+if (saveButton) {
+    window.addEventListener('keydown', (event) => {
+        if (event.key.toLowerCase() !== 's' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+            return;
+        }
+        event.preventDefault();
+        saveButton.form.requestSubmit(saveButton);
+    }, true);
+}

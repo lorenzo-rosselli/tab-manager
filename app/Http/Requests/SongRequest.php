@@ -34,7 +34,7 @@ class SongRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'artist' => ['required', 'string', 'max:255'],
             'band' => ['nullable', 'string', 'max:255'],
-            // Valori ammessi: quelli dell'Enum Instrument (bass, guitar, voice), letti dall'Enum stesso.
+            // Valori ammessi: quelli dell'Enum Instrument (bass, guitar, voice, chords), letti dall'Enum stesso.
             'instrument' => ['required', Rule::in(array_column(Instrument::cases(), 'value'))],
             // Numero di corde (facoltativo): solo quelli dello strumento scelto (basso 4 o 5, chitarra 6,
             // voce nessuno). Se lo strumento non è valido non è ammesso nessun valore.

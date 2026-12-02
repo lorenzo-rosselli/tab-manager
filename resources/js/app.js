@@ -49,6 +49,14 @@ if (escapeTarget) {
     });
 }
 
+// Ctrl+S (Cmd+S su Mac) non deve mai aprire la finestra "Salva con nome" del browser, in nessuna pagina.
+// Nelle pagine del form il tasto salva il brano (vedi resources/js/tab-editor.js).
+window.addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() === 's' && (event.ctrlKey || event.metaKey) && !event.altKey) {
+        event.preventDefault();
+    }
+}, true);
+
 const updateNotes = document.getElementById('update-notes');
 
 if (updateNotes) {

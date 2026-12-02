@@ -12,7 +12,7 @@
     <h1 class="text-2xl font-semibold">{{ $title }}</h1>
 
     <div class="flex items-center gap-1">
-        <button type="submit" title="{{ $submitLabel }}" aria-label="{{ $submitLabel }}"
+        <button type="submit" id="form-save" title="{{ $submitLabel }} (Ctrl+S)" aria-label="{{ $submitLabel }}"
                 class="cursor-pointer rounded-md bg-gray-900 p-2 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
             @include('icons.save')
         </button>
