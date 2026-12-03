@@ -14,8 +14,8 @@
 |
 | Aggiornamento disponibile (icona con le frecce nell'intestazione, prima di "Nuovo brano"): c'è solo
 | quando su GitHub è uscita una versione più nuova. Il server la mostra già nella pagina; da qui la
-| si aggiorna in background (GET /updates/refresh) quando l'elenco salvato ha più di un'ora, e poi
-| ogni ora finché la pagina resta aperta. Un errore non cambia niente.
+| si aggiorna in background (GET /updates/refresh) quando l'elenco salvato ha più di 5 minuti, e poi
+| ogni 5 minuti finché la pagina resta aperta. Un errore non cambia niente.
 |
 | Cerca aggiornamenti (l'icona "Aggiornamento disponibile" o la voce del menu Opzioni): apre la finestra layouts/_update-check.blade.php, chiede al server se su
 | GitHub c'è una Release più nuova (GET /updates/check) e mostra l'esito. Con "Sì" chiede al server
@@ -249,7 +249,7 @@ if (notesDialog && notesButton) {
         if (release.date) {
             const date = document.createElement('p');
             date.className = 'mb-3 text-xs text-gray-500 dark:text-gray-400';
-            date.textContent = `Pubblicata il ${release.date}`;
+            date.textContent = `Pubblicata il giorno ${release.date}`;
             section.append(date);
         }
 

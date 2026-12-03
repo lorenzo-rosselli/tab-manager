@@ -3,7 +3,7 @@
 | Tab Manager – finestrella di avanzamento (la usano tab-manager.ps1 e update.ps1)
 |--------------------------------------------------------------------------
 | Una piccola finestra scura, sempre in primo piano al centro dello schermo, con un messaggio
-| principale (es. "Avvio di Tab Manager…" o "Aggiornamento di Tab Manager in corso…"), sotto un
+| principale (es. "Tab Manager" o "Aggiornamento di Tab Manager in corso"), sotto un
 | messaggio più piccolo con il passaggio in corso e una barra di avanzamento arancione.
 | Si usa con dot-sourcing (. "$PSScriptRoot\splash.ps1"):
 |   $splash = Start-Splash 'Messaggio' 'Dettaglio'   # la mostra (null se non si riesce)

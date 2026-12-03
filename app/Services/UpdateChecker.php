@@ -14,8 +14,8 @@ use Throwable;
  * di pubblicazione) è l'ultima versione. Lo stesso elenco serve a:
  * - status() / background(): il pulsante "Aggiornamento disponibile" nell'intestazione. status() legge
  *   solo il file (niente rete), così il layout lo mostra già nella pagina; background() aggiorna
- *   l'elenco quando ha più di un'ora (all'avvio lo chiama windows\tab-manager.ps1, poi la pagina ogni
- *   ora), con un timeout breve; se GitHub non risponde riprova solo dopo 15 minuti.
+ *   l'elenco quando ha più di 5 minuti (all'avvio lo chiama windows\tab-manager.ps1, poi la pagina ogni
+ *   5 minuti), con un timeout breve; se GitHub non risponde riprova solo dopo 15 minuti.
  * - check(): la ricerca a mano (pulsante dell'intestazione o menu Opzioni → "Cerca aggiornamenti"),
  *   che scarica sempre l'elenco aggiornato.
  * - releases(): la finestra "Info aggiornamenti".
@@ -29,9 +29,9 @@ class UpdateChecker
     public const REPOSITORY = 'lorenzo-rosselli/tab-manager';
 
     /**
-     * Per quanti secondi l'elenco salvato vale senza richiederlo a GitHub (un'ora).
+     * Per quanti secondi l'elenco salvato vale senza richiederlo a GitHub (5 minuti).
      */
-    public const RELEASES_TTL = 3600;
+    public const RELEASES_TTL = 300;
 
     /**
      * Dopo un tentativo fallito in background, quanti secondi aspettare prima di riprovare (15 minuti).
@@ -92,7 +92,7 @@ class UpdateChecker
     }
 
     /**
-     * Controllo in background: se l'elenco ha più di un'ora (e non c'è stato un errore negli ultimi
+     * Controllo in background: se l'elenco ha più di 5 minuti (e non c'è stato un errore negli ultimi
      * 15 minuti) lo riscarica, con il timeout breve. Non lancia mai eccezioni: un errore si annota nel
      * file e il pulsante resta com'era. Restituisce lo stato aggiornato.
      *
@@ -137,7 +137,7 @@ class UpdateChecker
 
     /**
      * Tutte le Release, dalla più recente, per la finestra "Info aggiornamenti": versione, data, note
-     * già in HTML sicuro e se è quella installata. Usa l'elenco salvato se ha meno di un'ora, altrimenti
+     * già in HTML sicuro e se è quella installata. Usa l'elenco salvato se ha meno di 5 minuti, altrimenti
      * lo riscarica; senza Internet usa l'ultimo salvato (offline = vero). Se non c'è nessun elenco
      * lancia un'eccezione.
      *
@@ -211,7 +211,7 @@ class UpdateChecker
     }
 
     /**
-     * Fra quanti secondi l'elenco va riscaricato: un'ora dopo il download, oppure 15 minuti dopo un
+     * Fra quanti secondi l'elenco va riscaricato: 5 minuti dopo il download, oppure 15 minuti dopo un
      * tentativo fallito più recente del download. 0 = subito.
      */
     private function refreshIn(?array $saved): int

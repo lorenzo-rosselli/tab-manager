@@ -50,7 +50,7 @@
     <div data-state="development" hidden>
         <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
             <span data-message></span><br>
-            Sul computer di sviluppo gli aggiornamenti si fanno con git.
+            In ambiente di sviluppo gli aggiornamenti sono allineati al git.
         </p>
         <div class="flex justify-end">
             <button type="button" data-close autofocus
@@ -74,14 +74,14 @@
 
     <div data-state="starting" hidden>
         <p class="mb-5 text-sm text-gray-600 dark:text-gray-300">
-            Avvio dell'aggiornamento: Tab Manager si chiude e si riapre da solo alla fine.
+            Avvio dell'aggiornamento: Tab Manager si chiuderà e si riaprirà al termine dell'installazione.
         </p>
         <div class="progress-bar bg-gray-200 dark:bg-gray-700"></div>
     </div>
 
     <div data-state="not-started" hidden>
         <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
-            L'aggiornamento non è partito. Chiudi Tab Manager, riaprilo dal collegamento sul desktop e riprova.
+            L'aggiornamento non è andato a buon fine. Chiudere e riaprire Tab Manager e riprovare.
         </p>
         <div class="flex justify-end">
             <button type="button" data-close autofocus
