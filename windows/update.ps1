@@ -1,9 +1,10 @@
 ﻿<#
 |--------------------------------------------------------------------------
-| Tab Manager – aggiornamento automatico (lo avvia tab-manager.ps1)
+| Tab Manager – aggiornamento (lo avvia tab-manager.ps1)
 |--------------------------------------------------------------------------
-| All'avvio, tab-manager.ps1 chiede a GitHub qual è l'ultima Release pubblicata. Se è diversa da
-| quella installata (scritta in windows\version.txt), avvia questo script, che:
+| Nell'app, menu Opzioni → "Cerca aggiornamenti": se su GitHub c'è una Release diversa da quella
+| installata (scritta in windows\version.txt) e l'utente sceglie "Sì", tab-manager.ps1 chiude la
+| finestra dell'app, spegne il server e avvia questo script con il tag della Release, che:
 |  1. scarica lo ZIP della Release da GitHub e lo estrae in una cartella temporanea;
 |  2. copia la versione attuale dell'app in %LOCALAPPDATA%\TabManager\versione-precedente
 |     (senza node_modules), per rimetterla a posto se l'aggiornamento non riesce;
@@ -84,11 +85,11 @@ function Invoke-Mirror([string] $from, [string] $to, [string[]] $skipDirs, [stri
     }
 }
 
-# Apre l'app come il collegamento, senza controllare di nuovo gli aggiornamenti.
+# Apre l'app come il collegamento.
 function Start-App {
     $script = Join-Path $root 'windows\tab-manager.ps1'
     Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\conhost.exe') `
-        -ArgumentList "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`" -SkipUpdate"
+        -ArgumentList "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`""
 }
 
 # Lucchetto di avvio (lo stesso di tab-manager.ps1): mentre l'aggiornamento è in corso, cliccare il

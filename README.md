@@ -23,12 +23,12 @@ L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o 
 I brani stanno in **`Documenti\Tab Manager\database.sqlite`**, fuori dalla cartella dell'app. Puoi cancellare, riscaricare, aggiornare o disinstallare l'app: i brani restano lì. Se la cartella Documenti è sincronizzata con OneDrive, finiscono anche nel cloud.
 
 **Copie automatiche**, in `Documenti\Tab Manager\Backup`:
-- una al giorno, quando apri Tab Manager;
-- una prima di ogni aggiornamento.
+- una prima di ogni aggiornamento;
+- una prima della disinstallazione.
 
 Si tengono le ultime 30.
 
-**Backup da tenere al sicuro**: nell'elenco dei brani, pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
+**Backup da tenere al sicuro**: nella pagina **Libreria** (l'elenco dei brani), pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
 - tutti i brani in Word (`.docx`), da aprire e stampare anche senza Tab Manager;
 - il file `database.sqlite`, che serve per il ripristino;
 - un `LEGGIMI.txt` con le istruzioni.
@@ -45,17 +45,21 @@ Conserva lo ZIP su una chiavetta, nel cloud o mandalo per email a te stesso.
 
 ## Aggiornamento
 
-Tab Manager si aggiorna da solo. Ogni volta che lo apri controlla se su GitHub è stata pubblicata una nuova versione (una **Release**). Se c'è, compare la finestrella "Aggiornamento di Tab Manager in corso…", che mostra il passaggio in corso: l'app scarica la nuova versione, la prepara e dopo qualche minuto si apre da sola, con una finestra che dice a quale versione è arrivata e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito.
+Per cercare una nuova versione, nell'app clicca l'**ingranaggio** in alto a destra e scegli **Cerca aggiornamenti**. Tab Manager controlla se su GitHub è stata pubblicata una nuova versione (una **Release**):
+- se c'è, chiede se vuoi scaricarla. Con **Sì** l'app si chiude e compare la finestrella "Aggiornamento di Tab Manager in corso…", che mostra il passaggio in corso. Dopo qualche minuto Tab Manager si riapre da solo, con una finestra che dice a quale versione è arrivato e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito;
+- se non c'è, te lo dice. Con **No** o **OK** torni all'app.
+
+Altre cose da sapere:
 - I brani non vengono toccati: prima di aggiornare ne fa comunque una copia in `Documenti\Tab Manager\Backup`.
-- Senza Internet l'app si apre come sempre e l'aggiornamento aspetta il prossimo avvio.
-- Se l'aggiornamento non riesce, rimette la versione di prima, mostra un messaggio con l'errore e riprova al prossimo avvio. I dettagli sono nel file `%LOCALAPPDATA%\TabManager\aggiornamento.log`.
+- Senza Internet la ricerca non riesce: te lo dice e puoi riprovare più tardi.
+- Se l'aggiornamento non riesce, rimette la versione di prima e mostra un messaggio con l'errore. I dettagli sono nel file `%LOCALAPPDATA%\TabManager\aggiornamento.log`.
 
 Per aggiornare a mano: scarica il nuovo ZIP, sbloccalo, estrailo al posto della cartella vecchia e fai doppio clic su **`Installa Tab Manager.cmd`**. Non serve disinstallare.
 
 ## Disinstallare
 
 1. Nella cartella dell'app, doppio clic su **`Disinstalla Tab Manager.cmd`** e conferma con **S**.
-   Chiude l'app e cancella i collegamenti **Tab Manager**.
+   Chiude l'app, fa una copia di sicurezza dei brani in `Documenti\Tab Manager\Backup` e cancella i collegamenti **Tab Manager**.
 2. **I brani non vengono mai cancellati**: restano in `Documenti\Tab Manager`, con le copie di sicurezza. Se reinstalli, li ritrovi com'erano. Se vuoi davvero eliminarli, cancella tu quella cartella.
 3. Alla fine la finestra scrive dov'è la cartella dell'app: chiudi la finestra nera e **cancella la cartella** da Esplora file.
 

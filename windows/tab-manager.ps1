@@ -8,10 +8,11 @@
 |    schede o menu; titolo e icona sono quelli di Tab Manager. Edge usa un profilo tutto suo
 |    (cartella %LOCALAPPDATA%\TabManager\Edge), separato dal browser di tutti i giorni.
 | 3. Quando la finestra viene chiusa, spegne il server.
-| Prima di tutto controlla se su GitHub c'è una Release nuova: se c'è, apre la finestra di
-| aggiornamento (update.ps1), che alla fine riapre l'app. Dopo aver aperto la finestra, una volta al
-| giorno, fa in background una copia di sicurezza dell'archivio dei brani
-| (php artisan tab:backup --daily → Documenti\Tab Manager\Backup).
+| Gli aggiornamenti non si cercano all'avvio, ma dal menu Opzioni → "Cerca aggiornamenti". Se
+| l'utente sceglie di installarne uno, il server scrive il tag in
+| storage\app\private\update-request.txt: questo script, che resta acceso finché la finestra è
+| aperta, controlla quel file ogni due secondi; quando lo trova chiude la finestra, spegne il server
+| e avvia l'aggiornamento (update.ps1), che alla fine riapre l'app.
 |
 | Quale PHP: se nel computer c'è WSL (Ubuntu) con PHP 8.4 o più recente, usa sempre quello.
 | Smart App Control controlla solo i programmi di Windows, non quelli Linux di WSL, quindi così
@@ -20,8 +21,7 @@
 | Un solo avvio alla volta: un "lucchetto" di Windows (mutex) fa sì che cliccare più volte il
 | collegamento mentre l'app si sta avviando non apra altre finestre. Mentre si avvia compare subito
 | una piccola finestra (splash.ps1) che dice cosa sta succedendo: "Avvio di Tab Manager…" con il
-| passaggio in corso, oppure "Aggiornamento di Tab Manager in corso…" se c'è una Release nuova.
-| Si chiude quando si apre l'app.
+| passaggio in corso. Si chiude quando si apre l'app.
 |
 | Le pagine usano i file compilati con "npm run build" (cartella public\build): dopo ogni modifica
 | al codice va rifatto "npm run build". Se invece "npm run dev" è acceso, usa quello.
@@ -29,7 +29,9 @@
 #>
 
 param(
-    [switch] $SkipUpdate   # lo passa update.ps1 quando riapre l'app: niente nuovo controllo
+    # Non serve più (all'avvio non si cercano aggiornamenti): resta perché l'update.ps1 delle versioni
+    # precedenti, che installa questa, riapre l'app passandolo.
+    [switch] $SkipUpdate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,8 +41,7 @@ $port = 8765
 $url = "http://127.0.0.1:$port"
 $edgeProfile = Join-Path $env:LOCALAPPDATA 'TabManager\Edge'
 $wsl = Join-Path $env:WINDIR 'System32\wsl.exe'
-$repo = 'lorenzo-rosselli/tab-manager'
-$versionFile = Join-Path $PSScriptRoot 'version.txt'   # la Release installata (la scrive update.ps1)
+$updateRequest = Join-Path $root 'storage\app\private\update-request.txt'   # lo scrive App\Services\UpdateChecker
 $server = $null
 $useWsl = $false
 $wslDatabase = $null
@@ -74,19 +75,6 @@ function Test-Port([string] $hostName, [int] $number) {
 function Test-Window {
     $processes = Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" -ErrorAction SilentlyContinue
     return [bool]($processes | Where-Object { $_.CommandLine -like "*$edgeProfile*" })
-}
-
-# Nome dell'ultima Release pubblicata su GitHub (es. "v1.1"), oppure null se non ce n'è nessuna,
-# se manca Internet o se GitHub non risponde entro 5 secondi: in quei casi l'app si apre e basta.
-function Get-LatestRelease {
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" `
-            -Headers @{ 'User-Agent' = 'TabManager' } -TimeoutSec 5 -UseBasicParsing
-        return [string] $release.tag_name
-    } catch {
-        return $null
-    }
 }
 
 # Vero se WSL c'è e il suo PHP è almeno 8.4.1 (la versione minima delle librerie in composer.lock).
@@ -150,6 +138,41 @@ function Exit-Lock {
     }
 }
 
+# Tag dell'aggiornamento chiesto dall'app (menu Opzioni → "Cerca aggiornamenti" → Sì), oppure null.
+# Il file si cancella appena letto. Il tag deve essere fatto solo di numeri e punti (es. "v1.0.5"),
+# perché finisce nella riga di comando di update.ps1; sul computer di sviluppo non vale mai.
+function Get-UpdateRequest {
+    if (-not (Test-Path $updateRequest)) {
+        return $null
+    }
+    $tag = (Get-Content $updateRequest -Raw -ErrorAction SilentlyContinue)
+    Remove-Item $updateRequest -Force -ErrorAction SilentlyContinue
+    $tag = if ($tag) { $tag.Trim() } else { '' }
+    if ($tag -notmatch '^v?\d+(\.\d+)*$' -or (Test-Path (Join-Path $root '.git'))) {
+        return $null
+    }
+    return $tag
+}
+
+# Chiude le finestre dell'app (Edge con il profilo di Tab Manager): prima chiedendo a Edge di
+# chiudersi, come con la X; dopo 5 secondi chiude per forza quello che resta.
+function Close-Window {
+    $ids = @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like "*$edgeProfile*" } | ForEach-Object { $_.ProcessId })
+    foreach ($id in $ids) {
+        $process = Get-Process -Id $id -ErrorAction SilentlyContinue
+        if ($process -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
+            [void] $process.CloseMainWindow()
+        }
+    }
+    for ($i = 0; $i -lt 10 -and (Test-Window); $i++) {
+        Start-Sleep -Milliseconds 500
+    }
+    foreach ($id in $ids) {
+        Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Stop-Server {
     if (-not $server) {
         return
@@ -191,25 +214,6 @@ try {
     # Se l'app non è già aperta, la finestrella "Avvio di Tab Manager…" compare subito.
     if (-not (Test-Port '127.0.0.1' $port)) {
         $splash = Start-Splash 'Avvio di Tab Manager…'
-    }
-
-    # Aggiornamento: non sul computer di sviluppo (cartella con .git: lì si usa git) e non se l'app
-    # è già aperta (server acceso). Se c'è una Release nuova, la finestra di aggiornamento fa il resto.
-    if (-not $SkipUpdate -and -not (Test-Path (Join-Path $root '.git')) -and -not (Test-Port '127.0.0.1' $port)) {
-        Set-Splash 'Avvio di Tab Manager…' 'Controllo degli aggiornamenti…'
-        $latest = Get-LatestRelease
-        $installed = if (Test-Path $versionFile) { (Get-Content $versionFile -Raw).Trim() } else { '' }
-        if ($latest -and $latest -ne $installed) {
-            # update.ps1 gira senza finestra del terminale (conhost.exe --headless, come il collegamento
-            # avvia questo script) e mostra la sua finestrella con lo stesso messaggio e i passaggi.
-            Set-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $($latest.TrimStart('v'))"
-            Start-Process -FilePath (Join-Path $env:WINDIR 'System32\conhost.exe') -ArgumentList `
-                "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'update.ps1')`" -Tag `"$latest`""
-            Exit-Lock   # update.ps1 lo prende e lo tiene finché l'aggiornamento non è finito
-            # La finestrella resta finché compare quella di update.ps1 (stesso posto, stesso messaggio).
-            Start-Sleep -Seconds 3
-            exit 0
-        }
     }
 
     $routerArgs = @('-S', "127.0.0.1:$port", '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')
@@ -260,6 +264,8 @@ try {
     # Server web integrato di PHP, come fa "php artisan serve": cartella public e router di Laravel.
     if (-not (Test-Port '127.0.0.1' $port)) {
         Set-Splash 'Avvio di Tab Manager…' 'Avvio del server…'
+        # Una richiesta di aggiornamento rimasta da una chiusura non regolare non vale più.
+        Remove-Item $updateRequest -Force -ErrorAction SilentlyContinue
         if ($useWsl) {
             # WSL inoltra a Windows le porte aperte su 127.0.0.1.
             $wslArgs = Get-WslArgs (Join-Path $root 'public') ($phpOptions + $routerArgs)
@@ -294,7 +300,8 @@ try {
         "--window-size=$width,$height",
         "--window-position=$left,$top",
         '--no-first-run',
-        '--no-default-browser-check'
+        '--no-default-browser-check',
+        '--hide-crash-restore-bubble'   # niente "Ripristina pagine" dopo la chiusura per l'aggiornamento
     )
 
     # Edge impiega un attimo a mostrare la finestra: la finestrella resta ancora un paio di secondi.
@@ -303,27 +310,35 @@ try {
     Stop-Splash
     Exit-Lock
 
-    # Copia di sicurezza del giorno (solo se oggi non c'è già), in background dopo aver aperto la
-    # finestra, così l'app compare subito. Un errore qui non blocca l'app.
-    try {
-        if ($useWsl) {
-            Start-Process -FilePath $wsl -WindowStyle Hidden `
-                -ArgumentList (Join-Args (Get-WslArgs $root @('artisan', 'tab:backup', '--daily')))
-        } else {
-            Start-Process -FilePath $php -WindowStyle Hidden -WorkingDirectory $root `
-                -ArgumentList @('artisan', 'tab:backup', '--daily')
-        }
-    } catch {
-    }
-
     # Se il server l'ha acceso questo script, lo spegne quando la finestra viene chiusa.
     # (Se era già acceso, c'è già un'altra finestra aperta: ci pensa lo script che l'ha aperta.)
+    # Intanto controlla se dall'app è stato chiesto un aggiornamento (menu Opzioni → "Cerca
+    # aggiornamenti" → Sì): in quel caso chiude la finestra, spegne il server e avvia update.ps1.
     if ($server) {
-        Start-Sleep -Seconds 5
-        while (Test-Window) {
-            Start-Sleep -Seconds 2
+        $updateTag = $null
+        for ($i = 0; $i -lt 5 -and -not $updateTag; $i++) {
+            Start-Sleep -Seconds 1
+            $updateTag = Get-UpdateRequest
         }
-        Stop-Server
+        while (-not $updateTag -and (Test-Window)) {
+            Start-Sleep -Seconds 2
+            $updateTag = Get-UpdateRequest
+        }
+
+        if ($updateTag) {
+            # La finestrella compare subito e resta finché compare quella di update.ps1 (stesso posto,
+            # stesso messaggio). update.ps1 gira senza finestra del terminale (conhost.exe --headless,
+            # come il collegamento avvia questo script) e prende il lucchetto per tutto l'aggiornamento.
+            $splash = Start-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $($updateTag.TrimStart('vV'))"
+            Close-Window
+            Stop-Server
+            Start-Process -FilePath (Join-Path $env:WINDIR 'System32\conhost.exe') -ArgumentList `
+                "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'update.ps1')`" -Tag `"$updateTag`""
+            Start-Sleep -Seconds 3
+            Stop-Splash
+        } else {
+            Stop-Server
+        }
     }
 } catch {
     Stop-Splash

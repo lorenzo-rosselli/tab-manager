@@ -2,7 +2,7 @@
 
 @section('content')
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">Brani</h1>
+        <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">Libreria</h1>
 
         {{-- Ricerca: un form GET mette il testo nell'indirizzo, es. /songs?q=queen.
              Il campo nascosto "sort" conserva l'ordinamento scelto. --}}
@@ -27,8 +27,8 @@
 
             {{-- Backup: scarica uno ZIP con tutti i brani in .docx e il database (BackupController). --}}
             <span class="mx-1 h-6 w-px bg-gray-300 dark:bg-gray-600" aria-hidden="true"></span>
-            <a href="{{ route('backup') }}" title="Backup: scarica tutti i brani (.docx) e l'archivio in uno ZIP"
-               aria-label="Backup di tutti i brani"
+            <a href="{{ route('backup') }}" title="Scarica backup completo della libreria: brani .docx + database"
+               aria-label="Scarica backup completo della libreria: brani .docx + database"
                class="rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
                 @include('icons.archive-box')
             </a>

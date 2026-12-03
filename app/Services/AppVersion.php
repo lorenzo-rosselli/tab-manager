@@ -44,6 +44,14 @@ class AppVersion
             return self::NAME.' v.'.$version;
         }
 
-        return is_dir(base_path('.git')) ? self::NAME.' (sviluppo)' : self::NAME;
+        return $this->isDevelopment() ? self::NAME.' (sviluppo)' : self::NAME;
+    }
+
+    /**
+     * Vero sul computer di sviluppo (cartella con .git): lì l'app si aggiorna con git, non dalle Release.
+     */
+    public function isDevelopment(): bool
+    {
+        return is_dir(base_path('.git'));
     }
 }

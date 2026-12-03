@@ -45,12 +45,22 @@ class UpdateNotes
         return [
             // "v1.1.0" → "1.1.0"
             'version' => ltrim(trim($data['version']), 'vV'),
-            // Markdown → HTML. L'HTML scritto a mano nelle note viene tolto e i link pericolosi
-            // (javascript:, data:...) non vengono creati: il risultato si può stampare con {!! !!}.
-            'notes' => $notes === '' ? '' : Str::markdown($notes, [
-                'html_input' => 'strip',
-                'allow_unsafe_links' => false,
-            ]),
+            'notes' => self::toHtml($notes),
         ];
+    }
+
+    /**
+     * Note di una Release (Markdown) → HTML. L'HTML scritto a mano nelle note viene tolto e i link
+     * pericolosi (javascript:, data:...) non vengono creati: il risultato si può stampare con {!! !!}.
+     * Usata anche dalla finestra "Info aggiornamenti" (UpdateChecker::releases()).
+     */
+    public static function toHtml(string $markdown): string
+    {
+        $markdown = trim($markdown);
+
+        return $markdown === '' ? '' : Str::markdown($markdown, [
+            'html_input' => 'strip',
+            'allow_unsafe_links' => false,
+        ]);
     }
 }

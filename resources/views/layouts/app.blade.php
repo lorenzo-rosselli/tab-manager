@@ -12,6 +12,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{-- Token CSRF per le richieste POST fatte da JavaScript (installazione di un aggiornamento) --}}
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     {{-- Titolo della finestra: sempre "Tab-Manager v.1.0.1", in tutte le pagine (App\Services\AppVersion). --}}
     <title>{{ $windowTitle }}</title>
     {{-- Icona dell'app (scheda del browser, finestra dedicata e barra delle applicazioni) --}}
@@ -35,24 +37,60 @@
             @endif
 
             <div class="flex items-center gap-3">
-                {{--
-                    Interruttore del tema: in chiaro il sole a sinistra e il pomello a destra,
-                    in scuro il pomello a sinistra e la luna a destra. L'aspetto dipende solo dalla
-                    classe "dark" su <html>; il clic lo gestisce resources/js/app.js.
-                --}}
-                <button type="button" id="theme-toggle" role="switch" aria-checked="{{ $dark ? 'true' : 'false' }}"
-                        title="Tema scuro" aria-label="Tema scuro"
-                        class="relative h-8 w-16 cursor-pointer rounded-full border border-gray-300 bg-gray-200 shadow-inner transition-colors dark:border-gray-600 dark:bg-gray-700">
-                    <span class="absolute top-1/2 left-2 -translate-y-1/2 text-amber-500 *:size-4 dark:opacity-0">@include('icons.sun')</span>
-                    <span class="absolute top-1/2 right-2 -translate-y-1/2 text-amber-400 opacity-0 *:size-4 *:fill-current dark:opacity-100">@include('icons.moon')</span>
-                    <span class="absolute top-0.5 left-0.5 size-6 translate-x-8 rounded-full bg-white shadow-md transition-transform dark:translate-x-0 dark:bg-gray-200"></span>
-                </button>
-
                 @unless ($formPage)
                     <a href="{{ route('songs.create') }}" title="Nuovo brano" aria-label="Nuovo brano"
-                       class="rounded-md bg-gray-900 p-2 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                       class="rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
                         @include('icons.plus')
                     </a>
+                @endunless
+
+                {{--
+                    Opzioni: l'ingranaggio apre un menu a tendina (<details>, come le tavolozze del foglio).
+                    Si chiude cliccando di nuovo l'ingranaggio, cliccando fuori o con Esc (resources/js/app.js).
+                    Non c'è nel form, come l'icona "Nuovo brano": aggiornare chiude l'app e si perderebbe il
+                    lavoro non salvato.
+                --}}
+                @unless ($formPage)
+                <details id="options-menu" class="group relative">
+                    <summary title="Opzioni" aria-label="Opzioni"
+                             class="flex cursor-pointer list-none rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 group-open:bg-gray-200 group-open:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white dark:group-open:bg-gray-700 dark:group-open:text-white [&::-webkit-details-marker]:hidden">
+                        @include('icons.cog')
+                    </summary>
+
+                    <div class="absolute right-0 top-full z-20 mt-2 w-64 rounded-lg border border-gray-200 bg-white p-2 text-gray-900 shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                        <div class="flex items-center justify-between px-2 py-1.5">
+                            <span id="theme-label" class="text-sm font-medium">Tema:</span>
+                            {{--
+                                Interruttore del tema: in chiaro il sole a sinistra e il pomello a destra,
+                                in scuro il pomello a sinistra e la luna a destra. L'aspetto dipende solo dalla
+                                classe "dark" su <html>; il clic lo gestisce resources/js/app.js.
+                            --}}
+                            <button type="button" id="theme-toggle" role="switch" aria-checked="{{ $dark ? 'true' : 'false' }}"
+                                    title="Tema scuro" aria-label="Tema scuro"
+                                    class="relative h-8 w-16 cursor-pointer rounded-full border border-gray-300 bg-gray-200 shadow-inner transition-colors dark:border-gray-600 dark:bg-gray-700">
+                                <span class="absolute top-1/2 left-2 -translate-y-1/2 text-amber-500 *:size-4 dark:opacity-0">@include('icons.sun')</span>
+                                <span class="absolute top-1/2 right-2 -translate-y-1/2 text-amber-400 opacity-0 *:size-4 *:fill-current dark:opacity-100">@include('icons.moon')</span>
+                                <span class="absolute top-0.5 left-0.5 size-6 translate-x-8 rounded-full bg-white shadow-md transition-transform dark:translate-x-0 dark:bg-gray-200"></span>
+                            </button>
+                        </div>
+
+                        <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
+
+                        {{-- Tutte le versioni pubblicate con le loro note: finestra layouts/_release-notes (resources/js/app.js). --}}
+                        <button type="button" id="release-notes"
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                            @include('icons.information-circle')
+                            Info aggiornamenti
+                        </button>
+
+                        {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js). --}}
+                        <button type="button" id="check-updates"
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                            @include('icons.arrow-path')
+                            Cerca aggiornamenti
+                        </button>
+                    </div>
+                </details>
                 @endunless
             </div>
         </div>
@@ -70,5 +108,9 @@
     </main>
 
     @include('layouts._update-notes')
+    @unless ($formPage)
+        @include('layouts._update-check')
+        @include('layouts._release-notes')
+    @endunless
 </body>
 </html>
