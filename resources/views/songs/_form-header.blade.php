@@ -13,7 +13,7 @@
 
     <div class="flex items-center gap-1">
         <button type="submit" id="form-save" title="{{ $submitLabel }} (Ctrl+S)" aria-label="{{ $submitLabel }}"
-                class="cursor-pointer rounded-md bg-gray-900 p-2 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                class="cursor-pointer rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
             @include('icons.save')
         </button>
         <a href="{{ $cancelUrl }}" id="form-cancel" title="Annulla" aria-label="Annulla"

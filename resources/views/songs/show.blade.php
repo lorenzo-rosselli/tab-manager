@@ -25,7 +25,7 @@
                 @include('icons.pencil')
             </a>
             <a href="{{ route('songs.download', $song) }}" title="Scarica .docx" aria-label="Scarica .docx"
-               class="rounded-md bg-gray-900 p-2 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+               class="rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
                 @include('icons.download')
             </a>
             @include('songs._delete')

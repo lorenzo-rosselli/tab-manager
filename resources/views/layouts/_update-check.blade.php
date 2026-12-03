@@ -31,7 +31,7 @@
                 No
             </button>
             <button type="button" data-install autofocus
-                    class="cursor-pointer rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                    class="cursor-pointer rounded-md bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400">
                 Sì
             </button>
         </div>
@@ -41,7 +41,7 @@
         <p class="mb-6 text-sm text-gray-600 dark:text-gray-300" data-message></p>
         <div class="flex justify-end">
             <button type="button" data-close autofocus
-                    class="cursor-pointer rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                    class="cursor-pointer rounded-md bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400">
                 OK
             </button>
         </div>
@@ -54,7 +54,7 @@
         </p>
         <div class="flex justify-end">
             <button type="button" data-close autofocus
-                    class="cursor-pointer rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                    class="cursor-pointer rounded-md bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400">
                 OK
             </button>
         </div>
@@ -66,7 +66,7 @@
         </p>
         <div class="flex justify-end">
             <button type="button" data-close autofocus
-                    class="cursor-pointer rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                    class="cursor-pointer rounded-md bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400">
                 OK
             </button>
         </div>
@@ -85,7 +85,7 @@
         </p>
         <div class="flex justify-end">
             <button type="button" data-close autofocus
-                    class="cursor-pointer rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                    class="cursor-pointer rounded-md bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400">
                 OK
             </button>
         </div>
