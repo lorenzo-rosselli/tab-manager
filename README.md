@@ -28,7 +28,7 @@ I brani stanno in **`Documenti\Tab Manager\database.sqlite`**, fuori dalla carte
 
 Si tengono le ultime 30.
 
-**Backup da tenere al sicuro**: nell'elenco dei brani, pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
+**Backup da tenere al sicuro**: nella pagina **Libreria** (l'elenco dei brani), pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
 - tutti i brani in Word (`.docx`), da aprire e stampare anche senza Tab Manager;
 - il file `database.sqlite`, che serve per il ripristino;
 - un `LEGGIMI.txt` con le istruzioni.
