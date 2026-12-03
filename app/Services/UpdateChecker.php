@@ -7,11 +7,18 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Ricerca e avvio degli aggiornamenti, dal menu Opzioni → "Cerca aggiornamenti".
+ * Aggiornamenti di Tab Manager, dalle Release pubblicate su GitHub.
  *
- * - check(): chiede a GitHub l'ultima Release pubblicata e la confronta con la versione installata
- *   (windows/version.txt, vedi AppVersion).
- * - releases(): l'elenco di tutte le Release con le loro note, per la finestra "Info aggiornamenti".
+ * Tutto parte da un solo elenco: le Release pubblicate (né bozze né pre-release), scaricate da GitHub
+ * con una sola chiamata e salvate in storage/app/private/release-notes.json. La più recente (per data
+ * di pubblicazione) è l'ultima versione. Lo stesso elenco serve a:
+ * - status() / background(): il pulsante "Aggiornamento disponibile" nell'intestazione. status() legge
+ *   solo il file (niente rete), così il layout lo mostra già nella pagina; background() aggiorna
+ *   l'elenco quando ha più di un'ora (all'avvio lo chiama windows\tab-manager.ps1, poi la pagina ogni
+ *   ora), con un timeout breve; se GitHub non risponde riprova solo dopo 15 minuti.
+ * - check(): la ricerca a mano (pulsante dell'intestazione o menu Opzioni → "Cerca aggiornamenti"),
+ *   che scarica sempre l'elenco aggiornato.
+ * - releases(): la finestra "Info aggiornamenti".
  * - requestInstall(): scrive il tag scelto in storage/app/private/update-request.txt. Lo script che
  *   ha aperto l'app (windows\tab-manager.ps1) controlla quel file ogni due secondi: quando lo trova
  *   chiude la finestra, spegne il server e avvia windows\update.ps1. Il server PHP non avvia
@@ -22,14 +29,27 @@ class UpdateChecker
     public const REPOSITORY = 'lorenzo-rosselli/tab-manager';
 
     /**
+     * Per quanti secondi l'elenco salvato vale senza richiederlo a GitHub (un'ora).
+     */
+    public const RELEASES_TTL = 3600;
+
+    /**
+     * Dopo un tentativo fallito in background, quanti secondi aspettare prima di riprovare (15 minuti).
+     */
+    public const RETRY_AFTER = 900;
+
+    /**
+     * Timeout delle chiamate a GitHub: breve in background (il server PHP risponde a poche richieste
+     * alla volta e non deve far aspettare le pagine), più lungo quando l'utente aspetta la risposta.
+     */
+    private const BACKGROUND_TIMEOUT = 3;
+
+    private const TIMEOUT = 10;
+
+    /**
      * Forma ammessa per un tag, es. "v1.0.5": il tag finisce nella riga di comando di update.ps1.
      */
     private const TAG = '/^v?\d+(\.\d+)*$/';
-
-    /**
-     * Per quanti secondi l'elenco delle Release salvato sul disco vale senza richiederlo a GitHub.
-     */
-    public const RELEASES_TTL = 3600;
 
     public function __construct(private AppVersion $version)
     {
@@ -44,7 +64,7 @@ class UpdateChecker
     }
 
     /**
-     * Copia dell'elenco delle Release con le note (l'ultima scaricata da GitHub).
+     * Copia dell'elenco delle Release, con l'ora del download e dell'ultimo tentativo fallito.
      */
     public static function releasesPath(): string
     {
@@ -52,75 +72,87 @@ class UpdateChecker
     }
 
     /**
-     * Tag dell'ultima Release (es. "v1.0.5"), oppure null se non ce n'è nessuna.
-     * Se GitHub non risponde (niente Internet) lancia un'eccezione.
+     * Stato del pulsante "Aggiornamento disponibile", solo dal file salvato (nessuna chiamata a GitHub):
+     * show = mostrarlo (sempre sul computer di sviluppo, così si può provare), version = ultima versione,
+     * refreshIn = fra quanti secondi la pagina deve chiedere di aggiornare l'elenco (0 = subito).
+     *
+     * @return array{show: bool, version: ?string, refreshIn: int}
      */
-    public function latestTag(): ?string
+    public function status(): array
     {
-        $response = Http::withHeaders([
-            'User-Agent' => 'TabManager',
-            'Accept' => 'application/vnd.github+json',
-        ])->timeout(10)->get('https://api.github.com/repos/'.self::REPOSITORY.'/releases/latest');
+        $saved = $this->saved();
+        $latest = $this->latest($saved['releases'] ?? []);
+        $current = $this->version->number();
 
-        if ($response->status() === 404) {
-            return null; // nessuna Release pubblicata
-        }
-        $response->throw();
-
-        $tag = trim((string) $response->json('tag_name'));
-
-        return preg_match(self::TAG, $tag) ? $tag : null;
+        return [
+            'show' => $this->version->isDevelopment() || ($latest !== null && $latest['version'] !== $current),
+            'version' => $latest['version'] ?? null,
+            'refreshIn' => $this->refreshIn($saved),
+        ];
     }
 
     /**
-     * Esito della ricerca: versione installata e ultima (senza la "v"), tag dell'ultima, se c'è un
-     * aggiornamento e se è il computer di sviluppo (dove si aggiorna con git, non da qui).
+     * Controllo in background: se l'elenco ha più di un'ora (e non c'è stato un errore negli ultimi
+     * 15 minuti) lo riscarica, con il timeout breve. Non lancia mai eccezioni: un errore si annota nel
+     * file e il pulsante resta com'era. Restituisce lo stato aggiornato.
+     *
+     * @return array{show: bool, version: ?string, refreshIn: int}
+     */
+    public function background(): array
+    {
+        $saved = $this->saved();
+
+        if ($this->refreshIn($saved) === 0) {
+            try {
+                $this->download(self::BACKGROUND_TIMEOUT);
+            } catch (Throwable) {
+                $this->save(['failed_at' => time()] + ($saved ?? ['releases' => []]));
+            }
+        }
+
+        return $this->status();
+    }
+
+    /**
+     * Ricerca a mano: riscarica sempre l'elenco (se GitHub non risponde lancia un'eccezione) e dice
+     * versione installata e ultima (senza la "v"), tag dell'ultima, se c'è un aggiornamento e se è il
+     * computer di sviluppo (dove si aggiorna con git, non da qui).
      *
      * @return array{current: ?string, latest: ?string, tag: ?string, available: bool, development: bool}
      */
     public function check(): array
     {
-        $tag = $this->latestTag();
-        $latest = $tag === null ? null : ltrim($tag, 'vV');
+        $latest = $this->latest($this->download(self::TIMEOUT)['releases']);
         $current = $this->version->number();
 
         return [
             'current' => $current,
-            'latest' => $latest,
-            'tag' => $tag,
+            'latest' => $latest['version'] ?? null,
+            'tag' => $latest['tag'] ?? null,
             // Senza version.txt (installazione mai aggiornata) la versione è sconosciuta: si propone l'ultima.
-            'available' => $latest !== null && $latest !== $current,
+            'available' => $latest !== null && $latest['version'] !== $current,
             'development' => $this->version->isDevelopment(),
         ];
     }
 
     /**
-     * Tutte le Release pubblicate, dalla più recente, per la finestra "Info aggiornamenti": versione,
-     * data, note già in HTML sicuro e se è quella installata. L'elenco si scarica da GitHub con una
-     * sola chiamata e si salva in storage/app/private/release-notes.json: per un'ora si usa quella
-     * copia, senza chiamare GitHub. Senza Internet si usa l'ultima copia salvata (offline = vero);
-     * se non c'è nessuna copia lancia un'eccezione.
+     * Tutte le Release, dalla più recente, per la finestra "Info aggiornamenti": versione, data, note
+     * già in HTML sicuro e se è quella installata. Usa l'elenco salvato se ha meno di un'ora, altrimenti
+     * lo riscarica; senza Internet usa l'ultimo salvato (offline = vero). Se non c'è nessun elenco
+     * lancia un'eccezione.
      *
      * @return array{offline: bool, releases: list<array{version: string, date: ?string, notes: string, installed: bool}>}
      */
     public function releases(): array
     {
-        $path = self::releasesPath();
-        $saved = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
-        if (! is_array($saved) || ! is_array($saved['releases'] ?? null)) {
-            $saved = null;
-        }
-
+        $saved = $this->saved();
         $offline = false;
-        if ($saved === null || (int) ($saved['fetched_at'] ?? 0) < time() - self::RELEASES_TTL) {
+
+        if ($saved === null || ! isset($saved['fetched_at']) || $saved['fetched_at'] < time() - self::RELEASES_TTL) {
             try {
-                $saved = ['fetched_at' => time(), 'releases' => $this->fetchReleases()];
-                if (! is_dir(dirname($path))) {
-                    mkdir(dirname($path), 0777, true);
-                }
-                file_put_contents($path, json_encode($saved));
+                $saved = $this->download(self::TIMEOUT);
             } catch (Throwable $exception) {
-                if ($saved === null) {
+                if ($saved === null || ! isset($saved['fetched_at'])) {
                     throw $exception;
                 }
                 $offline = true;
@@ -141,39 +173,6 @@ class UpdateChecker
     }
 
     /**
-     * Le Release pubblicate su GitHub (fino a 100), dalla più recente: versione senza la "v", data di
-     * pubblicazione e note in Markdown. Si tengono solo i tag fatti di numeri e punti.
-     *
-     * @return list<array{version: string, date: ?string, notes: string}>
-     */
-    private function fetchReleases(): array
-    {
-        $response = Http::withHeaders([
-            'User-Agent' => 'TabManager',
-            'Accept' => 'application/vnd.github+json',
-        ])->timeout(10)->get('https://api.github.com/repos/'.self::REPOSITORY.'/releases', ['per_page' => 100]);
-        $response->throw();
-
-        $releases = [];
-        foreach ((array) $response->json() as $release) {
-            $tag = trim((string) ($release['tag_name'] ?? ''));
-            if (! empty($release['draft']) || ! preg_match(self::TAG, $tag)) {
-                continue;
-            }
-            $releases[] = [
-                'version' => ltrim($tag, 'vV'),
-                'date' => is_string($release['published_at'] ?? null) ? $release['published_at'] : null,
-                'notes' => (string) ($release['body'] ?? ''),
-            ];
-        }
-
-        // Dalla più recente (GitHub le dà già così, ma l'ordine non è garantito).
-        usort($releases, fn (array $a, array $b) => strcmp((string) $b['date'], (string) $a['date']));
-
-        return $releases;
-    }
-
-    /**
      * Lascia la richiesta di installare $tag a windows\tab-manager.ps1.
      */
     public function requestInstall(string $tag): void
@@ -187,5 +186,89 @@ class UpdateChecker
             mkdir(dirname($path), 0777, true);
         }
         file_put_contents($path, $tag);
+    }
+
+    /**
+     * L'elenco salvato ({fetched_at, failed_at?, releases}), oppure null se non c'è o non si legge.
+     *
+     * @return array{fetched_at?: int, failed_at?: int, releases: list<array{tag: string, version: string, date: ?string, notes: string}>}|null
+     */
+    private function saved(): ?array
+    {
+        $path = self::releasesPath();
+        $saved = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+
+        return is_array($saved) && is_array($saved['releases'] ?? null) ? $saved : null;
+    }
+
+    private function save(array $saved): void
+    {
+        $path = self::releasesPath();
+        if (! is_dir(dirname($path))) {
+            @mkdir(dirname($path), 0777, true);
+        }
+        @file_put_contents($path, json_encode($saved));
+    }
+
+    /**
+     * Fra quanti secondi l'elenco va riscaricato: un'ora dopo il download, oppure 15 minuti dopo un
+     * tentativo fallito più recente del download. 0 = subito.
+     */
+    private function refreshIn(?array $saved): int
+    {
+        $due = (int) ($saved['fetched_at'] ?? 0) + self::RELEASES_TTL;
+        if (isset($saved['failed_at']) && $saved['failed_at'] > ($saved['fetched_at'] ?? 0)) {
+            $due = (int) $saved['failed_at'] + self::RETRY_AFTER;
+        }
+
+        return max(0, $due - time());
+    }
+
+    /**
+     * La Release più recente dell'elenco (è già ordinato), oppure null se non ce ne sono.
+     *
+     * @return array{tag: string, version: string, date: ?string, notes: string}|null
+     */
+    private function latest(array $releases): ?array
+    {
+        return $releases[0] ?? null;
+    }
+
+    /**
+     * Scarica da GitHub le Release pubblicate (fino a 100: né bozze né pre-release, con tag fatto di
+     * numeri e punti), le ordina dalla più recente e le salva. Se GitHub non risponde lancia un'eccezione.
+     *
+     * @return array{fetched_at: int, releases: list<array{tag: string, version: string, date: ?string, notes: string}>}
+     */
+    private function download(int $timeout): array
+    {
+        $response = Http::withHeaders([
+            'User-Agent' => 'TabManager',
+            'Accept' => 'application/vnd.github+json',
+        ])->timeout($timeout)->connectTimeout($timeout)
+            ->get('https://api.github.com/repos/'.self::REPOSITORY.'/releases', ['per_page' => 100]);
+        $response->throw();
+
+        $releases = [];
+        foreach ((array) $response->json() as $release) {
+            $tag = trim((string) ($release['tag_name'] ?? ''));
+            if (! empty($release['draft']) || ! empty($release['prerelease']) || ! preg_match(self::TAG, $tag)) {
+                continue;
+            }
+            $releases[] = [
+                'tag' => $tag,
+                'version' => ltrim($tag, 'vV'),
+                'date' => is_string($release['published_at'] ?? null) ? $release['published_at'] : null,
+                'notes' => (string) ($release['body'] ?? ''),
+            ];
+        }
+
+        // Dalla più recente: la prima è l'ultima versione.
+        usort($releases, fn (array $a, array $b) => strcmp((string) $b['date'], (string) $a['date']));
+
+        $saved = ['fetched_at' => time(), 'releases' => $releases];
+        $this->save($saved);
+
+        return $saved;
     }
 }

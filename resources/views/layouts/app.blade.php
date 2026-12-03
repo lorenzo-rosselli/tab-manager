@@ -38,6 +38,22 @@
 
             <div class="flex items-center gap-3">
                 @unless ($formPage)
+                    {{--
+                        Aggiornamento disponibile: c'è solo quando su GitHub è uscita una versione più nuova di
+                        quella installata (sempre sul computer di sviluppo, per provarla). Lo stato arriva già
+                        con la pagina ($updateStatus, App\Services\UpdateChecker::status(), senza chiamare
+                        GitHub); resources/js/app.js lo aggiorna in background ogni ora (data-refresh-*).
+                        Al clic cerca l'aggiornamento: finestra layouts/_update-check. Il pallino giallo (come il
+                        logo) nell'angolo lo rende più visibile.
+                    --}}
+                    <button type="button" id="update-available" data-check-updates
+                            data-refresh-url="{{ route('updates.refresh') }}" data-refresh-in="{{ $updateStatus['refreshIn'] }}"
+                            title="Aggiornamento disponibile" aria-label="Aggiornamento disponibile" @unless ($updateStatus['show']) hidden @endunless
+                            class="relative cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                        @include('icons.arrow-path')
+                        <span class="absolute top-1 right-1 size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+                    </button>
+
                     <a href="{{ route('songs.create') }}" title="Nuovo brano" aria-label="Nuovo brano"
                        class="rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
                         @include('icons.plus')
@@ -84,7 +100,7 @@
                         </button>
 
                         {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js). --}}
-                        <button type="button" id="check-updates"
+                        <button type="button" id="check-updates" data-check-updates
                                 class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
                             @include('icons.arrow-path')
                             Cerca aggiornamenti

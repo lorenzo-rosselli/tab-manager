@@ -7,8 +7,9 @@ use Illuminate\Http\JsonResponse;
 use Throwable;
 
 /**
- * Menu Opzioni → "Cerca aggiornamenti" e "Info aggiornamenti" (resources/js/app.js chiama queste
- * rotte e mostra le finestre con l'esito).
+ * Aggiornamenti: pulsante "Aggiornamento disponibile" nell'intestazione e menu Opzioni → "Info
+ * aggiornamenti" e "Cerca aggiornamenti" (resources/js/app.js chiama queste rotte e mostra le
+ * finestre con l'esito).
  */
 class UpdateController extends Controller
 {
@@ -22,6 +23,16 @@ class UpdateController extends Controller
         } catch (Throwable) {
             return response()->json(['error' => 'GitHub non risponde.'], 502); // niente Internet o GitHub irraggiungibile
         }
+    }
+
+    /**
+     * GET /updates/refresh: controllo in background per il pulsante "Aggiornamento disponibile"
+     * (all'avvio lo chiama windows\tab-manager.ps1, poi la pagina ogni ora). Riscarica l'elenco solo se
+     * serve e non dà mai errore: nel peggiore dei casi il pulsante resta com'era.
+     */
+    public function refresh(UpdateChecker $checker): JsonResponse
+    {
+        return response()->json($checker->background());
     }
 
     /**

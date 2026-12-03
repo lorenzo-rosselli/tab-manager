@@ -9,10 +9,15 @@
 | così nel form non si perde quello che si sta scrivendo) e salva la scelta nel cookie "theme":
 | alla pagina successiva è il server (layouts/app.blade.php) a scrivere già la classe giusta.
 |
-| Menu Opzioni (ingranaggio nell'intestazione, non nel form): contiene l'interruttore del tema e
-| "Cerca aggiornamenti"; si chiude cliccando fuori o con Esc.
+| Menu Opzioni (ingranaggio nell'intestazione, non nel form): contiene l'interruttore del tema,
+| "Info aggiornamenti" e "Cerca aggiornamenti"; si chiude cliccando fuori o con Esc.
 |
-| Cerca aggiornamenti: apre la finestra layouts/_update-check.blade.php, chiede al server se su
+| Aggiornamento disponibile (icona con le frecce nell'intestazione, prima di "Nuovo brano"): c'è solo
+| quando su GitHub è uscita una versione più nuova. Il server la mostra già nella pagina; da qui la
+| si aggiorna in background (GET /updates/refresh) quando l'elenco salvato ha più di un'ora, e poi
+| ogni ora finché la pagina resta aperta. Un errore non cambia niente.
+|
+| Cerca aggiornamenti (l'icona "Aggiornamento disponibile" o la voce del menu Opzioni): apre la finestra layouts/_update-check.blade.php, chiede al server se su
 | GitHub c'è una Release più nuova (GET /updates/check) e mostra l'esito. Con "Sì" chiede al server
 | di avviare l'aggiornamento (POST /updates/install): il server lascia la richiesta a
 | windows\tab-manager.ps1, che chiude questa finestra dell'app e avvia l'aggiornamento.
@@ -84,11 +89,46 @@ if (escapeTarget) {
     });
 }
 
-// Finestra "Cerca aggiornamenti" (layouts/_update-check.blade.php).
-const updateDialog = document.getElementById('update-dialog');
-const checkUpdates = document.getElementById('check-updates');
+// Pulsante "Aggiornamento disponibile": stato aggiornato in background. data-refresh-in dice fra quanti
+// secondi l'elenco delle Release va riscaricato (0 = subito); la risposta dice se mostrare il pulsante
+// e quando ricontrollare. Se la richiesta non riesce si riprova fra 15 minuti, senza cambiare niente.
+const updateButton = document.getElementById('update-available');
 
-if (updateDialog && checkUpdates) {
+if (updateButton) {
+    let refreshTimer = null;
+
+    const scheduleRefresh = (seconds) => {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(refreshUpdate, Math.max(Number(seconds) || 0, 60) * 1000); // al massimo una volta al minuto
+    };
+
+    const refreshUpdate = async () => {
+        try {
+            const response = await fetch(updateButton.dataset.refreshUrl, { headers: { Accept: 'application/json' } });
+            if (!response.ok) {
+                throw new Error(response.statusText);
+            }
+            const status = await response.json();
+            updateButton.hidden = !status.show;
+            scheduleRefresh(status.refreshIn);
+        } catch {
+            scheduleRefresh(15 * 60);
+        }
+    };
+
+    if (Number(updateButton.dataset.refreshIn) <= 0) {
+        refreshUpdate();
+    } else {
+        scheduleRefresh(updateButton.dataset.refreshIn);
+    }
+}
+
+// Finestra della ricerca degli aggiornamenti (layouts/_update-check.blade.php), aperta dal pulsante
+// "Aggiornamento disponibile" o dalla voce "Cerca aggiornamenti" del menu Opzioni (data-check-updates).
+const updateDialog = document.getElementById('update-dialog');
+const checkButtons = document.querySelectorAll('[data-check-updates]');
+
+if (updateDialog && checkButtons.length) {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
     const busy = ['searching', 'starting']; // stati in cui la finestra non si può chiudere
     let state = null;
@@ -119,10 +159,10 @@ if (updateDialog && checkUpdates) {
         }
     });
     updateDialog.querySelectorAll('[data-close]').forEach((button) => {
-        button.addEventListener('click', () => updateDialog.close()); // No / OK: si torna al menu Opzioni
+        button.addEventListener('click', () => updateDialog.close()); // No / OK: si torna all'app
     });
 
-    checkUpdates.addEventListener('click', async () => {
+    const searchUpdates = async () => {
         show('searching');
         try {
             const [response] = await Promise.all([
@@ -133,6 +173,11 @@ if (updateDialog && checkUpdates) {
                 throw new Error(response.statusText);
             }
             const result = await response.json();
+
+            // La ricerca a mano aggiorna anche il pulsante dell'intestazione.
+            if (updateButton) {
+                updateButton.hidden = !(result.available || result.development);
+            }
 
             if (result.development) {
                 show('development', {
@@ -148,7 +193,8 @@ if (updateDialog && checkUpdates) {
         } catch {
             show('error');
         }
-    });
+    };
+    checkButtons.forEach((button) => button.addEventListener('click', searchUpdates));
 
     updateDialog.querySelector('[data-install]').addEventListener('click', async () => {
         show('starting');

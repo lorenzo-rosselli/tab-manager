@@ -1,5 +1,5 @@
 {{--
-    Finestra "Cerca aggiornamenti" (menu Opzioni). È un <dialog> aperto con showModal(): sta al centro,
+    Finestra della ricerca degli aggiornamenti (icona "Ricerca aggiornamento" nell'intestazione). È un <dialog> aperto con showModal(): sta al centro,
     lo sfondo è sfocato e il resto dell'app non si può usare finché è aperta. resources/js/app.js mostra
     una sola delle sezioni data-state alla volta:
     - searching:   ricerca in corso (barra di avanzamento, non si chiude);

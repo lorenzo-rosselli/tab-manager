@@ -196,7 +196,7 @@
     font-weight: 600;
 }
 
-/* Barra di avanzamento senza fine (finestra "Cerca aggiornamenti"), come quella della finestrella di
+/* Barra di avanzamento senza fine (finestre della ricerca degli aggiornamenti e "Info aggiornamenti"), come quella della finestrella di
    avvio: una striscia arancione che scorre sulla barra grigia. */
 .progress-bar {
     position: relative;

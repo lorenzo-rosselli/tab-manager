@@ -8,8 +8,9 @@
 |    schede o menu; titolo e icona sono quelli di Tab Manager. Edge usa un profilo tutto suo
 |    (cartella %LOCALAPPDATA%\TabManager\Edge), separato dal browser di tutti i giorni.
 | 3. Quando la finestra viene chiusa, spegne il server.
-| Gli aggiornamenti non si cercano all'avvio, ma dal menu Opzioni → "Cerca aggiornamenti". Se
-| l'utente sceglie di installarne uno, il server scrive il tag in
+| All'avvio, dopo aver acceso il server, gli chiede di controllare se su GitHub c'è una versione
+| nuova (GET /updates/refresh, finestrella "Ricerca aggiornamenti…"): così il pulsante "Aggiornamento
+| disponibile" compare già all'apertura. Se l'utente sceglie di installare un aggiornamento, il server scrive il tag in
 | storage\app\private\update-request.txt: questo script, che resta acceso finché la finestra è
 | aperta, controlla quel file ogni due secondi; quando lo trova chiude la finestra, spegne il server
 | e avvia l'aggiornamento (update.ps1), che alla fine riapre l'app.
@@ -29,8 +30,8 @@
 #>
 
 param(
-    # Non serve più (all'avvio non si cercano aggiornamenti): resta perché l'update.ps1 delle versioni
-    # precedenti, che installa questa, riapre l'app passandolo.
+    # Non fa niente (all'avvio non si installano aggiornamenti senza chiedere): resta perché l'update.ps1
+    # delle versioni precedenti, che installa questa, riapre l'app passandolo.
     [switch] $SkipUpdate
 )
 
@@ -104,7 +105,10 @@ function ConvertTo-WslPath([string] $path) {
 # dell'app (una variabile d'ambiente vince sul .env): la sessione in un file (vedi sotto) e
 # l'archivio dei brani, che nel .env ha un percorso di Windows, già tradotto per Linux.
 function Get-WslArgs([string] $dir, [string[]] $phpArgs) {
-    $list = @('--cd', $dir, '--exec', 'env', 'SESSION_DRIVER=file')
+    # PHP_CLI_SERVER_WORKERS=2: il server integrato risponde con due processi invece di uno, così una
+    # richiesta lenta (per esempio il controllo degli aggiornamenti senza Internet) non blocca le pagine.
+    # Funziona solo su Linux: con il PHP di Windows il server resta a un processo.
+    $list = @('--cd', $dir, '--exec', 'env', 'SESSION_DRIVER=file', 'PHP_CLI_SERVER_WORKERS=2')
     if ($wslDatabase) {
         $list += "DB_DATABASE=$wslDatabase"
     }
@@ -281,6 +285,16 @@ try {
         }
         if (-not (Test-Port '127.0.0.1' $port)) {
             throw "Il server dell'app non si è avviato (porta $port)."
+        }
+
+        # Ricerca degli aggiornamenti per il pulsante "Aggiornamento disponibile": se l'elenco delle
+        # Release salvato ha più di un'ora il server lo riscarica da GitHub (al massimo 3 secondi), così
+        # il pulsante compare già all'apertura. Al massimo 6 secondi; un errore non ferma l'avvio.
+        # È anche la prima richiesta a Laravel: le pagine successive trovano il codice già in memoria.
+        Set-Splash 'Avvio di Tab Manager…' 'Ricerca aggiornamenti…'
+        try {
+            Invoke-WebRequest -Uri "$url/updates/refresh" -UseBasicParsing -TimeoutSec 6 | Out-Null
+        } catch {
         }
     }
 

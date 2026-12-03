@@ -17,8 +17,10 @@ Route::get('songs/{song}/docx', [SongController::class, 'download'])->name('song
 // Backup completo: ZIP con tutti i brani in .docx e il database (pulsante nell'elenco).
 Route::get('backup', BackupController::class)->name('backup');
 
-// Menu Opzioni → "Cerca aggiornamenti": ricerca della Release più nuova e richiesta di installarla.
+// "Cerca aggiornamenti" (pulsante dell'intestazione e menu Opzioni): ricerca e richiesta di installazione.
 Route::get('updates/check', [UpdateController::class, 'check'])->name('updates.check');
 Route::post('updates/install', [UpdateController::class, 'install'])->name('updates.install');
+// Controllo in background per il pulsante "Aggiornamento disponibile" (avvio e ogni ora).
+Route::get('updates/refresh', [UpdateController::class, 'refresh'])->name('updates.refresh');
 // Menu Opzioni → "Info aggiornamenti": tutte le Release con le loro note.
 Route::get('updates/notes', [UpdateController::class, 'notes'])->name('updates.notes');
