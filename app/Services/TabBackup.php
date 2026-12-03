@@ -11,7 +11,7 @@ use ZipArchive;
  * Copie di sicurezza dell'archivio dei brani.
  *
  * - Copie automatiche del database nella cartella "Backup", accanto al database
- *   (Documenti\Tab Manager\Backup): prima di ogni aggiornamento e una volta al giorno.
+ *   (Documenti\Tab Manager\Backup): prima di ogni aggiornamento e prima della disinstallazione.
  *   Si tengono le ultime KEEP copie. Le fa il comando "php artisan tab:backup" (routes/console.php).
  * - Backup completo da scaricare (pulsante nell'elenco): uno ZIP con tutti i brani in .docx,
  *   il database e le istruzioni per il ripristino.
@@ -44,14 +44,6 @@ class TabBackup
     public function folder(): string
     {
         return dirname($this->databasePath()).DIRECTORY_SEPARATOR.'Backup';
-    }
-
-    /**
-     * Vero se oggi è già stata fatta almeno una copia.
-     */
-    public function hasToday(): bool
-    {
-        return glob($this->folder().DIRECTORY_SEPARATOR.now()->format('Y-m-d').' *.sqlite') !== [];
     }
 
     /**

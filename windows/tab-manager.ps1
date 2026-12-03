@@ -9,9 +9,7 @@
 |    (cartella %LOCALAPPDATA%\TabManager\Edge), separato dal browser di tutti i giorni.
 | 3. Quando la finestra viene chiusa, spegne il server.
 | Prima di tutto controlla se su GitHub c'è una Release nuova: se c'è, apre la finestra di
-| aggiornamento (update.ps1), che alla fine riapre l'app. Dopo aver aperto la finestra, una volta al
-| giorno, fa in background una copia di sicurezza dell'archivio dei brani
-| (php artisan tab:backup --daily → Documenti\Tab Manager\Backup).
+| aggiornamento (update.ps1), che alla fine riapre l'app.
 |
 | Quale PHP: se nel computer c'è WSL (Ubuntu) con PHP 8.4 o più recente, usa sempre quello.
 | Smart App Control controlla solo i programmi di Windows, non quelli Linux di WSL, quindi così
@@ -302,19 +300,6 @@ try {
     Start-Sleep -Seconds 2
     Stop-Splash
     Exit-Lock
-
-    # Copia di sicurezza del giorno (solo se oggi non c'è già), in background dopo aver aperto la
-    # finestra, così l'app compare subito. Un errore qui non blocca l'app.
-    try {
-        if ($useWsl) {
-            Start-Process -FilePath $wsl -WindowStyle Hidden `
-                -ArgumentList (Join-Args (Get-WslArgs $root @('artisan', 'tab:backup', '--daily')))
-        } else {
-            Start-Process -FilePath $php -WindowStyle Hidden -WorkingDirectory $root `
-                -ArgumentList @('artisan', 'tab:backup', '--daily')
-        }
-    } catch {
-    }
 
     # Se il server l'ha acceso questo script, lo spegne quando la finestra viene chiusa.
     # (Se era già acceso, c'è già un'altra finestra aperta: ci pensa lo script che l'ha aperta.)

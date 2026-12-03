@@ -23,8 +23,8 @@ L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o 
 I brani stanno in **`Documenti\Tab Manager\database.sqlite`**, fuori dalla cartella dell'app. Puoi cancellare, riscaricare, aggiornare o disinstallare l'app: i brani restano lì. Se la cartella Documenti è sincronizzata con OneDrive, finiscono anche nel cloud.
 
 **Copie automatiche**, in `Documenti\Tab Manager\Backup`:
-- una al giorno, quando apri Tab Manager;
-- una prima di ogni aggiornamento.
+- una prima di ogni aggiornamento;
+- una prima della disinstallazione.
 
 Si tengono le ultime 30.
 
@@ -55,7 +55,7 @@ Per aggiornare a mano: scarica il nuovo ZIP, sbloccalo, estrailo al posto della 
 ## Disinstallare
 
 1. Nella cartella dell'app, doppio clic su **`Disinstalla Tab Manager.cmd`** e conferma con **S**.
-   Chiude l'app e cancella i collegamenti **Tab Manager**.
+   Chiude l'app, fa una copia di sicurezza dei brani in `Documenti\Tab Manager\Backup` e cancella i collegamenti **Tab Manager**.
 2. **I brani non vengono mai cancellati**: restano in `Documenti\Tab Manager`, con le copie di sicurezza. Se reinstalli, li ritrovi com'erano. Se vuoi davvero eliminarli, cancella tu quella cartella.
 3. Alla fine la finestra scrive dov'è la cartella dell'app: chiudi la finestra nera e **cancella la cartella** da Esplora file.
 
