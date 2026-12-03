@@ -9,6 +9,9 @@
 | così nel form non si perde quello che si sta scrivendo) e salva la scelta nel cookie "theme":
 | alla pagina successiva è il server (layouts/app.blade.php) a scrivere già la classe giusta.
 |
+| Menu Opzioni (ingranaggio nell'intestazione): contiene l'interruttore del tema e "Controllo
+| Aggiornamenti"; si chiude cliccando fuori o con Esc.
+|
 | Tasto Esc: nelle pagine con un elemento data-escape-to (l'anteprima del brano) porta a quell'indirizzo.
 | Se è aperta la finestra di conferma dell'eliminazione, Esc chiude solo quella.
 | Nel form Esc non fa uscire (si perderebbero le modifiche): chiude solo le tavolozze (resources/js/tab-editor.js).
@@ -31,6 +34,25 @@ if (toggle) {
         toggle.setAttribute('aria-checked', dark ? 'true' : 'false');
 
         document.cookie = `theme=${dark ? 'dark' : 'light'}; path=/; max-age=31536000; SameSite=Lax`; // 1 anno
+    });
+}
+
+// Menu Opzioni (ingranaggio nell'intestazione, <details>): si chiude cliccando fuori o con Esc.
+// Esc chiude solo il menu: nell'anteprima non torna all'elenco, nel form non chiude le tavolozze.
+const optionsMenu = document.getElementById('options-menu');
+
+if (optionsMenu) {
+    document.addEventListener('click', (event) => {
+        if (optionsMenu.open && !optionsMenu.contains(event.target)) {
+            optionsMenu.open = false;
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && optionsMenu.open && !event.isComposing) {
+            event.preventDefault();
+            optionsMenu.open = false;
+            optionsMenu.querySelector('summary').focus();
+        }
     });
 }
 
