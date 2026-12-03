@@ -54,6 +54,13 @@ $locked = $false
 # aperta: da lì un altro clic apre un'altra finestra, come sempre.
 $lock = New-Object System.Threading.Mutex($false, 'Local\TabManager-Avvio')
 
+# Secondo lucchetto, per lo spegnimento: lo tiene lo script che ha acceso il server mentre lo spegne,
+# dopo la chiusura della finestra. Un avvio che arriva in quel momento (app chiusa e riaperta subito)
+# aspetta che il server sia spento e poi ne accende uno nuovo, invece di aprire la finestra su un
+# server che sta per spegnersi ("127.0.0.1 ha rifiutato la connessione").
+$stopLock = New-Object System.Threading.Mutex($false, 'Local\TabManager-Arresto')
+$stopLocked = $false
+
 Add-Type -AssemblyName PresentationFramework
 . (Join-Path $PSScriptRoot 'splash.ps1')   # Start-Splash, Set-Splash, Stop-Splash
 
@@ -142,6 +149,52 @@ function Exit-Lock {
     }
 }
 
+# Per spegnere il server dopo la chiusura della finestra: prende il lucchetto dello spegnimento e
+# quello dell'avvio, senza aspettare. Se un avvio è in corso (lucchetto dell'avvio occupato) non si
+# spegne niente: il nuovo avvio sta per usare questo server e aprire un'altra finestra.
+function Enter-StopLock {
+    try {
+        $script:stopLocked = $stopLock.WaitOne(0)
+    } catch [System.Threading.AbandonedMutexException] {
+        $script:stopLocked = $true
+    }
+    if (-not $script:stopLocked) {
+        return $false
+    }
+    if (Enter-Lock) {
+        return $true
+    }
+    Exit-StopLock
+    return $false
+}
+
+function Exit-StopLock {
+    Exit-Lock
+    if ($script:stopLocked) {
+        try {
+            $stopLock.ReleaseMutex()
+        } catch {
+        }
+        $script:stopLocked = $false
+    }
+}
+
+# All'inizio di un avvio: se un altro script sta spegnendo il server (app appena chiusa), aspetta che
+# abbia finito (al massimo 15 secondi), poi prosegue normalmente.
+function Wait-Stop {
+    try {
+        if ($stopLock.WaitOne(15000)) {
+            $stopLock.ReleaseMutex()
+        }
+    } catch [System.Threading.AbandonedMutexException] {
+        try {
+            $stopLock.ReleaseMutex()
+        } catch {
+        }
+    } catch {
+    }
+}
+
 # Tag dell'aggiornamento chiesto dall'app (menu Opzioni → "Cerca aggiornamenti" → Sì), oppure null.
 # Il file si cancella appena letto. Il tag deve essere fatto solo di numeri e punti (es. "v1.0.5"),
 # perché finisce nella riga di comando di update.ps1; sul computer di sviluppo non vale mai.
@@ -207,6 +260,9 @@ $phpOptions = @(
     '-d', 'realpath_cache_size=4096K',
     '-d', 'realpath_cache_ttl=3600'
 )
+
+# Se l'app è appena stata chiusa e il server si sta spegnendo, prima si aspetta che sia spento.
+Wait-Stop
 
 # Un solo avvio alla volta: se il lucchetto è già preso (l'app si sta avviando o aggiornando),
 # questo clic non fa niente.
@@ -334,7 +390,16 @@ try {
             Start-Sleep -Seconds 1
             $updateTag = Get-UpdateRequest
         }
-        while (-not $updateTag -and (Test-Window)) {
+        # Finestra chiusa: il server si spegne solo tenendo i due lucchetti (vedi Enter-StopLock), e solo
+        # se ricontrollando la finestra è ancora chiusa. Se nel frattempo l'app è stata riaperta, la
+        # nuova finestra usa questo server e lo script continua a controllarla.
+        while (-not $updateTag) {
+            if (-not (Test-Window) -and (Enter-StopLock)) {
+                if (-not (Test-Window)) {
+                    break
+                }
+                Exit-StopLock
+            }
             Start-Sleep -Seconds 2
             $updateTag = Get-UpdateRequest
         }
@@ -351,7 +416,13 @@ try {
             Start-Sleep -Seconds 3
             Stop-Splash
         } else {
+            # Si liberano i lucchetti solo quando la porta è chiusa (al massimo 5 secondi): un avvio in
+            # attesa trova la porta libera e accende un server nuovo.
             Stop-Server
+            for ($i = 0; $i -lt 20 -and (Test-Port '127.0.0.1' $port); $i++) {
+                Start-Sleep -Milliseconds 250
+            }
+            Exit-StopLock
         }
     }
 } catch {
@@ -359,5 +430,5 @@ try {
     Stop-Server
     Show-Error $_.Exception.Message
 } finally {
-    Exit-Lock
+    Exit-StopLock
 }
