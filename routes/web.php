@@ -3,6 +3,8 @@
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\UpdateController;
+use App\Services\AppTheme;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // La home porta direttamente all'elenco dei brani.
@@ -16,6 +18,13 @@ Route::get('songs/{song}/docx', [SongController::class, 'download'])->name('song
 
 // Backup completo: ZIP con tutti i brani in .docx e il database (pulsante nell'elenco).
 Route::get('backup', BackupController::class)->name('backup');
+
+// Dopo un cambio di tema: ricopia il cookie "theme" nel file letto dalla finestrella di avvio (App\Services\AppTheme).
+Route::get('theme/sync', function (Request $request, AppTheme $theme) {
+    $theme->sync($request->cookie('theme'));
+
+    return response()->noContent();
+})->name('theme.sync');
 
 // "Cerca aggiornamenti" (pulsante dell'intestazione e menu Opzioni): ricerca e richiesta di installazione.
 Route::get('updates/check', [UpdateController::class, 'check'])->name('updates.check');
