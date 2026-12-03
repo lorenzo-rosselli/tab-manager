@@ -43,10 +43,12 @@
                         @include('icons.plus')
                     </a>
 
-                    {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js). --}}
+                    {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js).
+                         Il pallino giallo (come il logo) nell'angolo in alto a destra è solo decorativo. --}}
                     <button type="button" id="check-updates" title="Ricerca aggiornamento" aria-label="Ricerca aggiornamento"
-                            class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                            class="relative cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
                         @include('icons.arrow-path')
+                        <span class="absolute top-1 right-1 size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
                     </button>
                 @endunless
 
