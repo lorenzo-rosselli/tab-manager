@@ -10,9 +10,9 @@
 | alla pagina successiva è il server (layouts/app.blade.php) a scrivere già la classe giusta.
 |
 | Menu Opzioni (ingranaggio nell'intestazione, non nel form): contiene l'interruttore del tema e
-| "Cerca aggiornamenti"; si chiude cliccando fuori o con Esc.
+| "Info aggiornamenti"; si chiude cliccando fuori o con Esc.
 |
-| Cerca aggiornamenti: apre la finestra layouts/_update-check.blade.php, chiede al server se su
+| Ricerca aggiornamento (icona con le frecce nell'intestazione, tra "Nuovo brano" e Opzioni): apre la finestra layouts/_update-check.blade.php, chiede al server se su
 | GitHub c'è una Release più nuova (GET /updates/check) e mostra l'esito. Con "Sì" chiede al server
 | di avviare l'aggiornamento (POST /updates/install): il server lascia la richiesta a
 | windows\tab-manager.ps1, che chiude questa finestra dell'app e avvia l'aggiornamento.
@@ -84,7 +84,8 @@ if (escapeTarget) {
     });
 }
 
-// Finestra "Cerca aggiornamenti" (layouts/_update-check.blade.php).
+// Finestra della ricerca degli aggiornamenti (layouts/_update-check.blade.php), aperta dall'icona
+// "Ricerca aggiornamento" nell'intestazione.
 const updateDialog = document.getElementById('update-dialog');
 const checkUpdates = document.getElementById('check-updates');
 
@@ -119,7 +120,7 @@ if (updateDialog && checkUpdates) {
         }
     });
     updateDialog.querySelectorAll('[data-close]').forEach((button) => {
-        button.addEventListener('click', () => updateDialog.close()); // No / OK: si torna al menu Opzioni
+        button.addEventListener('click', () => updateDialog.close()); // No / OK: si torna all'app
     });
 
     checkUpdates.addEventListener('click', async () => {

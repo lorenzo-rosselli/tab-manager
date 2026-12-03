@@ -45,7 +45,7 @@ Conserva lo ZIP su una chiavetta, nel cloud o mandalo per email a te stesso.
 
 ## Aggiornamento
 
-Per cercare una nuova versione, nell'app clicca l'**ingranaggio** in alto a destra e scegli **Cerca aggiornamenti**. Tab Manager controlla se su GitHub è stata pubblicata una nuova versione (una **Release**):
+Per cercare una nuova versione, nell'app clicca l'icona con le **frecce che girano** in alto a destra (**Ricerca aggiornamento**), tra il pulsante + e l'ingranaggio. Tab Manager controlla se su GitHub è stata pubblicata una nuova versione (una **Release**):
 - se c'è, chiede se vuoi scaricarla. Con **Sì** l'app si chiude e compare la finestrella "Aggiornamento di Tab Manager in corso…", che mostra il passaggio in corso. Dopo qualche minuto Tab Manager si riapre da solo, con una finestra che dice a quale versione è arrivato e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito;
 - se non c'è, te lo dice. Con **No** o **OK** torni all'app.
 

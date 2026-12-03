@@ -42,6 +42,12 @@
                        class="rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
                         @include('icons.plus')
                     </a>
+
+                    {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js). --}}
+                    <button type="button" id="check-updates" title="Ricerca aggiornamento" aria-label="Ricerca aggiornamento"
+                            class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                        @include('icons.arrow-path')
+                    </button>
                 @endunless
 
                 {{--
@@ -81,13 +87,6 @@
                                 class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
                             @include('icons.information-circle')
                             Info aggiornamenti
-                        </button>
-
-                        {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js). --}}
-                        <button type="button" id="check-updates"
-                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
-                            @include('icons.arrow-path')
-                            Cerca aggiornamenti
                         </button>
                     </div>
                 </details>
