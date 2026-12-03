@@ -81,7 +81,7 @@
                                 in scuro il pomello a sinistra e la luna a destra. L'aspetto dipende solo dalla
                                 classe "dark" su <html>; il clic lo gestisce resources/js/app.js.
                             --}}
-                            <button type="button" id="theme-toggle" role="switch" aria-checked="{{ $dark ? 'true' : 'false' }}"
+                            <button type="button" id="theme-toggle" data-sync-url="{{ route('theme.sync') }}" role="switch" aria-checked="{{ $dark ? 'true' : 'false' }}"
                                     title="Tema scuro" aria-label="Tema scuro"
                                     class="relative h-8 w-16 cursor-pointer rounded-full border border-gray-300 bg-gray-200 shadow-inner transition-colors dark:border-gray-600 dark:bg-gray-700">
                                 <span class="absolute top-1/2 left-2 -translate-y-1/2 text-amber-500 *:size-4 dark:opacity-0">@include('icons.sun')</span>

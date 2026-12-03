@@ -8,6 +8,8 @@
 | Cambia subito il tema mettendo o togliendo la classe "dark" su <html> (senza ricaricare la pagina,
 | così nel form non si perde quello che si sta scrivendo) e salva la scelta nel cookie "theme":
 | alla pagina successiva è il server (layouts/app.blade.php) a scrivere già la classe giusta.
+| Subito dopo chiede al server di ricopiare il cookie nel file letto dalla finestrella di avvio di
+| Windows (GET /theme/sync), così anche quella ha il tema scelto.
 |
 | Menu Opzioni (ingranaggio nell'intestazione, non nel form): contiene l'interruttore del tema,
 | "Info aggiornamenti" e "Cerca aggiornamenti"; si chiude cliccando fuori o con Esc.
@@ -48,6 +50,7 @@ if (toggle) {
         toggle.setAttribute('aria-checked', dark ? 'true' : 'false');
 
         document.cookie = `theme=${dark ? 'dark' : 'light'}; path=/; max-age=31536000; SameSite=Lax`; // 1 anno
+        fetch(toggle.dataset.syncUrl).catch(() => {}); // se non riesce, lo ricopia comunque la prossima pagina
     });
 }
 

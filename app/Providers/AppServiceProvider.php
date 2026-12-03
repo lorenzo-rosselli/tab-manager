@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\AppTheme;
 use App\Services\AppVersion;
 use App\Services\UpdateChecker;
 use App\Services\UpdateNotes;
@@ -31,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
             $view->with('windowTitle', app(AppVersion::class)->title());
             // Pulsante "Aggiornamento disponibile": solo dal file salvato, senza chiamare GitHub.
             $view->with('updateStatus', app(UpdateChecker::class)->status());
+            // Tema del cookie ricopiato per la finestrella di avvio (scrive solo se è cambiato).
+            app(AppTheme::class)->sync(request()->cookie('theme'));
         });
     }
 }
