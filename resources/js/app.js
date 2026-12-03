@@ -17,6 +17,10 @@
 | di avviare l'aggiornamento (POST /updates/install): il server lascia la richiesta a
 | windows\tab-manager.ps1, che chiude questa finestra dell'app e avvia l'aggiornamento.
 |
+| Info aggiornamenti: apre la finestra layouts/_release-notes.blade.php e solo allora chiede al
+| server tutte le Release con le note (GET /updates/notes); le scrive dalla più recente, separate
+| da una linea orizzontale. Dopo la prima volta l'elenco resta in memoria finché la pagina è aperta.
+|
 | Tasto Esc: nelle pagine con un elemento data-escape-to (l'anteprima del brano) porta a quell'indirizzo.
 | Se è aperta la finestra di conferma dell'eliminazione, Esc chiude solo quella.
 | Nel form Esc non fa uscire (si perderebbero le modifiche): chiude solo le tavolozze (resources/js/tab-editor.js).
@@ -162,6 +166,102 @@ if (updateDialog && checkUpdates) {
             notStarted = setTimeout(() => show('not-started'), 20000);
         } catch {
             show('error');
+        }
+    });
+}
+
+// Finestra "Info aggiornamenti" (layouts/_release-notes.blade.php).
+const notesDialog = document.getElementById('release-notes-dialog');
+const notesButton = document.getElementById('release-notes');
+
+if (notesDialog && notesButton) {
+    const list = notesDialog.querySelector('[data-list]');
+    let loaded = false;
+
+    const show = (name) => {
+        notesDialog.querySelectorAll('[data-state]').forEach((section) => {
+            section.hidden = section.dataset.state !== name;
+        });
+    };
+
+    // Una Release: "Versione 1.0.5", l'etichetta "installata" se è quella di questo computer, la data
+    // e le note (HTML già reso sicuro dal server), oppure "Nessuna nota".
+    const releaseElement = (release) => {
+        const section = document.createElement('section');
+
+        const title = document.createElement('h3');
+        title.className = 'flex flex-wrap items-center gap-2 text-base font-semibold';
+        title.textContent = `Versione ${release.version}`;
+        if (release.installed) {
+            const badge = document.createElement('span');
+            badge.className = 'rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-black';
+            badge.textContent = 'installata';
+            title.append(badge);
+        }
+        section.append(title);
+
+        if (release.date) {
+            const date = document.createElement('p');
+            date.className = 'mb-3 text-xs text-gray-500 dark:text-gray-400';
+            date.textContent = `Pubblicata il ${release.date}`;
+            section.append(date);
+        }
+
+        const notes = document.createElement('div');
+        notes.className = 'release-notes text-sm text-gray-700 dark:text-gray-300';
+        if (release.notes) {
+            notes.innerHTML = release.notes;
+            notes.querySelectorAll('a[href]').forEach((link) => {
+                link.target = '_blank';
+                link.rel = 'noopener';
+            });
+        } else {
+            notes.innerHTML = '<p class="italic">Nessuna nota.</p>';
+        }
+        section.append(notes);
+
+        return section;
+    };
+
+    const load = async () => {
+        show('loading');
+        try {
+            const response = await fetch(notesDialog.dataset.url, { headers: { Accept: 'application/json' } });
+            if (!response.ok) {
+                throw new Error(response.statusText);
+            }
+            const result = await response.json();
+
+            list.replaceChildren();
+            result.releases.forEach((release, index) => {
+                if (index > 0) {
+                    const separator = document.createElement('hr');
+                    separator.className = 'my-6 border-gray-200 dark:border-gray-700';
+                    list.append(separator);
+                }
+                list.append(releaseElement(release));
+            });
+            notesDialog.querySelector('[data-offline]').hidden = !result.offline;
+            notesDialog.querySelector('[data-empty]').hidden = result.releases.length > 0;
+            loaded = !result.offline; // senza Internet si riprova alla prossima apertura
+            show('list');
+        } catch {
+            show('error');
+        }
+    };
+
+    notesButton.addEventListener('click', () => {
+        notesDialog.showModal();
+        if (!loaded) {
+            load();
+        }
+    });
+    notesDialog.querySelector('[data-close]').addEventListener('click', () => notesDialog.close());
+    // Clic fuori dalla finestra (sullo sfondo sfocato): il <dialog> non ha margini interni, quindi un
+    // clic che arriva proprio a lui è fuori dal riquadro.
+    notesDialog.addEventListener('click', (event) => {
+        if (event.target === notesDialog) {
+            notesDialog.close();
         }
     });
 }

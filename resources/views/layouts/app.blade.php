@@ -76,6 +76,13 @@
 
                         <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
 
+                        {{-- Tutte le versioni pubblicate con le loro note: finestra layouts/_release-notes (resources/js/app.js). --}}
+                        <button type="button" id="release-notes"
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                            @include('icons.information-circle')
+                            Info aggiornamenti
+                        </button>
+
                         {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js). --}}
                         <button type="button" id="check-updates"
                                 class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
@@ -103,6 +110,7 @@
     @include('layouts._update-notes')
     @unless ($formPage)
         @include('layouts._update-check')
+        @include('layouts._release-notes')
     @endunless
 </body>
 </html>

@@ -7,8 +7,8 @@ use Illuminate\Http\JsonResponse;
 use Throwable;
 
 /**
- * Menu Opzioni → "Cerca aggiornamenti" (resources/js/app.js chiama queste due rotte e mostra la
- * finestra con l'esito).
+ * Menu Opzioni → "Cerca aggiornamenti" e "Info aggiornamenti" (resources/js/app.js chiama queste
+ * rotte e mostra le finestre con l'esito).
  */
 class UpdateController extends Controller
 {
@@ -21,6 +21,18 @@ class UpdateController extends Controller
             return response()->json($checker->check());
         } catch (Throwable) {
             return response()->json(['error' => 'GitHub non risponde.'], 502); // niente Internet o GitHub irraggiungibile
+        }
+    }
+
+    /**
+     * GET /updates/notes: tutte le Release con le note, per la finestra "Info aggiornamenti".
+     */
+    public function notes(UpdateChecker $checker): JsonResponse
+    {
+        try {
+            return response()->json($checker->releases());
+        } catch (Throwable) {
+            return response()->json(['error' => 'GitHub non risponde.'], 502); // niente Internet e nessuna copia salvata
         }
     }
 
