@@ -195,3 +195,28 @@
 .release-notes strong {
     font-weight: 600;
 }
+
+/* Barra di avanzamento senza fine (finestra "Cerca aggiornamenti"), come quella della finestrella di
+   avvio: una striscia arancione che scorre sulla barra grigia. */
+.progress-bar {
+    position: relative;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 9999px;
+}
+
+.progress-bar::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 30%;
+    border-radius: inherit;
+    background: #f59e0b;
+    animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+    from { left: -30%; }
+    to { left: 100%; }
+}

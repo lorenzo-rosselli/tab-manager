@@ -12,6 +12,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{-- Token CSRF per le richieste POST fatte da JavaScript (installazione di un aggiornamento) --}}
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     {{-- Titolo della finestra: sempre "Tab-Manager v.1.0.1", in tutte le pagine (App\Services\AppVersion). --}}
     <title>{{ $windowTitle }}</title>
     {{-- Icona dell'app (scheda del browser, finestra dedicata e barra delle applicazioni) --}}
@@ -45,8 +47,10 @@
                 {{--
                     Opzioni: l'ingranaggio apre un menu a tendina (<details>, come le tavolozze del foglio).
                     Si chiude cliccando di nuovo l'ingranaggio, cliccando fuori o con Esc (resources/js/app.js).
-                    C'è in tutte le pagine, anche nel form: il cambio del tema non ricarica la pagina.
+                    Non c'è nel form, come l'icona "Nuovo brano": aggiornare chiude l'app e si perderebbe il
+                    lavoro non salvato.
                 --}}
+                @unless ($formPage)
                 <details id="options-menu" class="group relative">
                     <summary title="Opzioni" aria-label="Opzioni"
                              class="flex cursor-pointer list-none rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 group-open:bg-gray-200 group-open:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white dark:group-open:bg-gray-700 dark:group-open:text-white [&::-webkit-details-marker]:hidden">
@@ -72,14 +76,15 @@
 
                         <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
 
-                        {{-- Controllo degli aggiornamenti: per ora non fa niente. --}}
+                        {{-- Cerca su GitHub una versione più nuova: finestra layouts/_update-check (resources/js/app.js). --}}
                         <button type="button" id="check-updates"
                                 class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
                             @include('icons.arrow-path')
-                            Controllo Aggiornamenti
+                            Cerca aggiornamenti
                         </button>
                     </div>
                 </details>
+                @endunless
             </div>
         </div>
     </header>
@@ -96,5 +101,8 @@
     </main>
 
     @include('layouts._update-notes')
+    @unless ($formPage)
+        @include('layouts._update-check')
+    @endunless
 </body>
 </html>
