@@ -288,7 +288,7 @@ try {
         }
 
         # Ricerca degli aggiornamenti per il pulsante "Aggiornamento disponibile": se l'elenco delle
-        # Release salvato ha più di un'ora il server lo riscarica da GitHub (al massimo 3 secondi), così
+        # Release salvato ha più di 5 minuti il server lo riscarica da GitHub (al massimo 3 secondi), così
         # il pulsante compare già all'apertura. Al massimo 6 secondi; un errore non ferma l'avvio.
         # È anche la prima richiesta a Laravel: le pagine successive trovano il codice già in memoria.
         Set-Splash 'Avvio di Tab Manager…' 'Ricerca aggiornamenti…'

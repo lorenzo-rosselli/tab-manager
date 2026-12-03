@@ -45,7 +45,7 @@ Conserva lo ZIP su una chiavetta, nel cloud o mandalo per email a te stesso.
 
 ## Aggiornamento
 
-Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in alto a destra, prima del pulsante +, compare l'icona con le **frecce che girano** e un pallino giallo (**Aggiornamento disponibile**). Tab Manager controlla all'avvio e poi ogni ora. Puoi anche cercare a mano in qualsiasi momento: ingranaggio → **Cerca aggiornamenti**. In entrambi i casi Tab Manager cerca la versione più nuova:
+Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in alto a destra, prima del pulsante +, compare l'icona con le **frecce che girano** e un pallino giallo (**Aggiornamento disponibile**). Tab Manager controlla all'avvio e poi ogni 5 minuti. Puoi anche cercare a mano in qualsiasi momento: ingranaggio → **Cerca aggiornamenti**. In entrambi i casi Tab Manager cerca la versione più nuova:
 - se c'è, chiede se vuoi scaricarla. Con **Sì** l'app si chiude e compare la finestrella "Aggiornamento di Tab Manager in corso…", che mostra il passaggio in corso. Dopo qualche minuto Tab Manager si riapre da solo, con una finestra che dice a quale versione è arrivato e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito;
 - se non c'è, te lo dice. Con **No** o **OK** torni all'app.
 

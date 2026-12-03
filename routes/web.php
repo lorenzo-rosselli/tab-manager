@@ -20,7 +20,7 @@ Route::get('backup', BackupController::class)->name('backup');
 // "Cerca aggiornamenti" (pulsante dell'intestazione e menu Opzioni): ricerca e richiesta di installazione.
 Route::get('updates/check', [UpdateController::class, 'check'])->name('updates.check');
 Route::post('updates/install', [UpdateController::class, 'install'])->name('updates.install');
-// Controllo in background per il pulsante "Aggiornamento disponibile" (avvio e ogni ora).
+// Controllo in background per il pulsante "Aggiornamento disponibile" (avvio e ogni 5 minuti).
 Route::get('updates/refresh', [UpdateController::class, 'refresh'])->name('updates.refresh');
 // Menu Opzioni → "Info aggiornamenti": tutte le Release con le loro note.
 Route::get('updates/notes', [UpdateController::class, 'notes'])->name('updates.notes');

@@ -3,7 +3,7 @@
     recente, ognuna con versione, data e note, separate da una linea orizzontale. È un <dialog> aperto
     con showModal(), come la finestra della ricerca degli aggiornamenti: al centro, con lo sfondo sfocato.
     L'elenco lo chiede resources/js/app.js alla rotta in data-url solo quando la finestra si apre
-    (App\Services\UpdateChecker::releases(), con una copia salvata per un'ora) e lo scrive in
+    (App\Services\UpdateChecker::releases(), con una copia salvata per 5 minuti) e lo scrive in
     data-list. Si chiude con l'icona ✕, con Esc o cliccando fuori.
 --}}
 <dialog id="release-notes-dialog" aria-labelledby="release-notes-title" data-url="{{ route('updates.notes') }}"
