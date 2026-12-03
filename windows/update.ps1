@@ -156,7 +156,7 @@ try {
     Invoke-Mirror $source $root $localDirs $localFiles
 
     # 4. Librerie, interfaccia e database, con lo setup.ps1 della nuova versione
-    Show-Progress 'librerie, interfaccia e database (qualche minuto)'
+    Show-Progress 'installazione della nuova versione (qualche minuto)'
     # I messaggi di setup.ps1 (e di composer e npm) passano da Out-Host, così finiscono nel registro.
     # Con 2>&1 Windows PowerShell trasforma in errori le righe che i programmi scrivono su stderr
     # (composer ci scrive anche i messaggi normali): qui non devono fermare lo script, conta solo

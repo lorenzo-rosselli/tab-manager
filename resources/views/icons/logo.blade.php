@@ -1,6 +1,6 @@
 {{-- Logo di Tab Manager (stessa icona del collegamento sul desktop e della finestra):
      le quattro corde di una tablatura con i numeri dei tasti. Disegnata per l'app. --}}
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="size-8" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="size-16" aria-hidden="true">
   <rect x="2" y="2" width="60" height="60" rx="14" fill="#F59E0B"/>
   <path d="M10 17h44M10 27h44M10 37h44M10 47h44" stroke="#1F2937" stroke-width="2.5" stroke-linecap="round"/>
   <path d="M14 40h12v14h-12zM26 30h12v14h-12zM38 20h12v14h-12z" fill="#F59E0B"/>
