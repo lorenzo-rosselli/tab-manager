@@ -148,7 +148,7 @@ class TabBackup
             'Tab Manager - backup del '.now()->format('d/m/Y \a\l\l\e H:i'),
             '',
             "Contenuto:",
-            "- cartella Brani: i {$songs} brani dell'archivio in formato Word (.docx), da aprire o stampare anche senza Tab Manager;",
+            "- cartella Brani: i {$songs} brani dell'archivio in formato docx, da aprire o stampare anche senza Tab Manager;",
             "- database.sqlite: l'archivio completo di Tab Manager, con tutta la formattazione.",
             '',
             'Per ripristinare i brani in Tab Manager (anche su un altro computer):',

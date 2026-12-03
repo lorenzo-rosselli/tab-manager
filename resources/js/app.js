@@ -249,7 +249,7 @@ if (notesDialog && notesButton) {
         if (release.date) {
             const date = document.createElement('p');
             date.className = 'mb-3 text-xs text-gray-500 dark:text-gray-400';
-            date.textContent = `Pubblicata il ${release.date}`;
+            date.textContent = `Pubblicata il giorno ${release.date}`;
             section.append(date);
         }
 

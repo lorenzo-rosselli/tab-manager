@@ -9,7 +9,7 @@
 |    (cartella %LOCALAPPDATA%\TabManager\Edge), separato dal browser di tutti i giorni.
 | 3. Quando la finestra viene chiusa, spegne il server.
 | All'avvio, dopo aver acceso il server, gli chiede di controllare se su GitHub c'è una versione
-| nuova (GET /updates/refresh, finestrella "Ricerca aggiornamenti…"): così il pulsante "Aggiornamento
+| nuova (GET /updates/refresh, finestrella "Ricerca aggiornamenti"): così il pulsante "Aggiornamento
 | disponibile" compare già all'apertura. Se l'utente sceglie di installare un aggiornamento, il server scrive il tag in
 | storage\app\private\update-request.txt: questo script, che resta acceso finché la finestra è
 | aperta, controlla quel file ogni due secondi; quando lo trova chiude la finestra, spegne il server
@@ -21,7 +21,7 @@
 |
 | Un solo avvio alla volta: un "lucchetto" di Windows (mutex) fa sì che cliccare più volte il
 | collegamento mentre l'app si sta avviando non apra altre finestre. Mentre si avvia compare subito
-| una piccola finestra (splash.ps1) che dice cosa sta succedendo: "Avvio di Tab Manager…" con il
+| una piccola finestra (splash.ps1) che dice cosa sta succedendo: "Tab Manager" con il
 | passaggio in corso. Si chiude quando si apre l'app.
 |
 | Le pagine usano i file compilati con "npm run build" (cartella public\build): dopo ogni modifica
@@ -215,9 +215,9 @@ if (-not (Enter-Lock)) {
 }
 
 try {
-    # Se l'app non è già aperta, la finestrella "Avvio di Tab Manager…" compare subito.
+    # Se l'app non è già aperta, la finestrella "Tab Manager" compare subito.
     if (-not (Test-Port '127.0.0.1' $port)) {
-        $splash = Start-Splash 'Avvio di Tab Manager…'
+        $splash = Start-Splash 'Tab Manager'
     }
 
     $routerArgs = @('-S', "127.0.0.1:$port", '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')
@@ -267,7 +267,7 @@ try {
 
     # Server web integrato di PHP, come fa "php artisan serve": cartella public e router di Laravel.
     if (-not (Test-Port '127.0.0.1' $port)) {
-        Set-Splash 'Avvio di Tab Manager…' 'Avvio del server…'
+        Set-Splash 'Tab Manager' 'Avvio del server'
         # Una richiesta di aggiornamento rimasta da una chiusura non regolare non vale più.
         Remove-Item $updateRequest -Force -ErrorAction SilentlyContinue
         if ($useWsl) {
@@ -291,7 +291,7 @@ try {
         # Release salvato ha più di 5 minuti il server lo riscarica da GitHub (al massimo 3 secondi), così
         # il pulsante compare già all'apertura. Al massimo 6 secondi; un errore non ferma l'avvio.
         # È anche la prima richiesta a Laravel: le pagine successive trovano il codice già in memoria.
-        Set-Splash 'Avvio di Tab Manager…' 'Ricerca aggiornamenti…'
+        Set-Splash 'Tab Manager' 'Ricerca aggiornamenti'
         try {
             Invoke-WebRequest -Uri "$url/updates/refresh" -UseBasicParsing -TimeoutSec 6 | Out-Null
         } catch {
@@ -301,7 +301,7 @@ try {
     # Finestra di 1280 × 900 al centro dello schermo principale. L'area di lavoro (lo schermo senza la
     # barra delle applicazioni) è in unità "logiche", come le misure di Edge, così il centro è giusto
     # anche con lo schermo ingrandito (es. 125%). Se lo schermo è più piccolo, la finestra lo riempie.
-    Set-Splash 'Avvio di Tab Manager…' 'Apertura della finestra…'
+    Set-Splash 'Tab Manager' 'Apertura della finestra'
     $area = [System.Windows.SystemParameters]::WorkArea
     $width = [int][Math]::Min(1280, $area.Width)
     $height = [int][Math]::Min(900, $area.Height)
@@ -343,7 +343,7 @@ try {
             # La finestrella compare subito e resta finché compare quella di update.ps1 (stesso posto,
             # stesso messaggio). update.ps1 gira senza finestra del terminale (conhost.exe --headless,
             # come il collegamento avvia questo script) e prende il lucchetto per tutto l'aggiornamento.
-            $splash = Start-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $($updateTag.TrimStart('vV'))"
+            $splash = Start-Splash 'Aggiornamento di Tab Manager in corso' "Versione $($updateTag.TrimStart('vV'))"
             Close-Window
             Stop-Server
             Start-Process -FilePath (Join-Path $env:WINDIR 'System32\conhost.exe') -ArgumentList `

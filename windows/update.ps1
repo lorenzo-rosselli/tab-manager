@@ -16,7 +16,7 @@
 |     database e migrate), scrive la nuova versione in version.txt e le note della Release in
 |     storage\app\private\update-notes.json (l'app le mostra una volta in una finestra) e apre l'app.
 | Gira senza finestra del terminale (tab-manager.ps1 lo avvia con conhost.exe --headless, come il
-| collegamento avvia l'app): si vede solo la finestrella "Aggiornamento di Tab Manager in corso…"
+| collegamento avvia l'app): si vede solo la finestrella "Aggiornamento di Tab Manager in corso"
 | (splash.ps1) con il passaggio in corso. Tutti i messaggi, anche quelli di setup.ps1, finiscono in
 | %LOCALAPPDATA%\TabManager\aggiornamento.log (riscritto a ogni aggiornamento); se l'aggiornamento
 | non riesce, una finestra di messaggio mostra l'errore e dice dov'è il file.
@@ -45,7 +45,7 @@ $version = $Tag.TrimStart('v')
 
 # Messaggio della finestrella: sempre "Aggiornamento in corso", sotto la versione e il passaggio.
 function Show-Progress([string] $step) {
-    Set-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $version – $step"
+    Set-Splash 'Aggiornamento di Tab Manager in corso' "Versione $version – $step"
 }
 
 # Registro dell'aggiornamento: tutto ciò che lo script scrive (Write-Host) finisce nel file, perché
@@ -120,7 +120,7 @@ $saved = $false
 
 try {
     # Fino a 30 minuti: con una connessione lenta scaricare le librerie richiede tempo.
-    $splash = Start-Splash 'Aggiornamento di Tab Manager in corso…' "Versione $version" 30
+    $splash = Start-Splash 'Aggiornamento di Tab Manager in corso' "Versione $version" 30
 
     Write-Host "Aggiornamento di Tab Manager alla versione $Tag" -ForegroundColor White
     Write-Host 'Ci vuole qualche minuto: alla fine Tab Manager si apre da solo.'
@@ -128,7 +128,7 @@ try {
 
     # 1. Download ed estrazione
     Write-Step 'Scarico la nuova versione da GitHub...'
-    Show-Progress 'download della nuova versione…'
+    Show-Progress 'download della nuova versione'
     if (Test-Path $work) {
         Remove-Item $work -Recurse -Force
     }
@@ -146,17 +146,17 @@ try {
 
     # 2. Copia della versione attuale, per rimetterla a posto se qualcosa va storto
     Write-Step 'Metto da parte la versione attuale...'
-    Show-Progress 'copia di sicurezza della versione attuale…'
+    Show-Progress 'copia di sicurezza della versione attuale'
     Invoke-Mirror $root $previous @('node_modules')
     $saved = $true
 
     # 3. File nuovi al posto di quelli vecchi
     Write-Step 'Sostituisco i file...'
-    Show-Progress 'sostituzione dei file…'
+    Show-Progress 'sostituzione dei file'
     Invoke-Mirror $source $root $localDirs $localFiles
 
     # 4. Librerie, interfaccia e database, con lo setup.ps1 della nuova versione
-    Show-Progress 'librerie, interfaccia e database (qualche minuto)…'
+    Show-Progress 'librerie, interfaccia e database (qualche minuto)'
     # I messaggi di setup.ps1 (e di composer e npm) passano da Out-Host, così finiscono nel registro.
     # Con 2>&1 Windows PowerShell trasforma in errori le righe che i programmi scrivono su stderr
     # (composer ci scrive anche i messaggi normali): qui non devono fermare lo script, conta solo
@@ -193,11 +193,11 @@ try {
 
     Write-Host ''
     Write-Host "Tab Manager è aggiornato alla versione $Tag. Lo apro..." -ForegroundColor Green
-    Set-Splash 'Tab Manager aggiornato!' "Versione $version – apertura dell'app…"
+    Set-Splash 'Tab Manager aggiornato!' "Versione $version – apertura dell'app"
     Start-Sleep -Seconds 2
     Exit-Lock   # tab-manager.ps1 deve poterlo prendere
     Start-App
-    # La finestrella resta finché compare quella di tab-manager.ps1 ("Avvio di Tab Manager…").
+    # La finestrella resta finché compare quella di tab-manager.ps1 ("Tab Manager").
     Start-Sleep -Seconds 3
     Stop-Splash
     try { Stop-Transcript | Out-Null } catch { }
@@ -209,19 +209,18 @@ try {
     Write-Host $message -ForegroundColor Red
 
     # Si rimette la versione precedente con la finestrella ancora aperta, poi si spiega cosa è successo.
-    $restored = "Tab Manager resta alla versione di prima e al prossimo avvio riproverà l'aggiornamento."
+    $restored = 'Tab Manager resta alla versione precedente.'
     if ($saved) {
-        Set-Splash 'Aggiornamento non riuscito' 'ripristino della versione precedente…'
+        Set-Splash 'Aggiornamento non riuscito' 'ripristino della versione precedente'
         try {
             Invoke-Mirror $previous $root @('node_modules')
             Write-Host 'Ho rimesso la versione precedente: Tab Manager funziona come prima.' -ForegroundColor Yellow
         } catch {
             Write-Host "Non sono riuscito a rimettere la versione precedente: è in $previous" -ForegroundColor Red
-            $restored = "Non sono riuscito a rimettere la versione precedente (è in $previous).`n" +
+            $restored = "Errore nel ripristino della versione precedente.`n" +
                 'Rilancia "Installa Tab Manager.cmd" oppure scarica di nuovo l''app da GitHub.'
         }
     }
-    Write-Host 'Al prossimo avvio l''aggiornamento verrà riprovato.'
     try { Stop-Transcript | Out-Null } catch { }
     Stop-Splash
 
