@@ -1,8 +1,8 @@
 @php
     // Tema scelto con l'interruttore (cookie "theme"); senza scelta: scuro.
     $dark = request()->cookie('theme') !== 'light';
-    // Nel form (nuovo brano / modifica) l'intestazione non porta fuori dalla pagina: si perderebbe
-    // il lavoro non salvato. Da lì si esce solo con l'icona Annulla, che chiede conferma.
+    // Nel form (nuovo brano / modifica) l'intestazione non ha comandi che portano fuori dalla pagina:
+    // si perderebbe il lavoro non salvato. Da lì si esce solo con l'icona Annulla, che chiede conferma.
     $formPage = request()->routeIs('songs.create', 'songs.edit');
 @endphp
 <!DOCTYPE html>
@@ -24,17 +24,11 @@
 <body class="min-h-screen bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
     <header class="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-950">
         <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-            @if ($formPage)
-                <span class="flex items-center gap-3 text-xl font-semibold text-gray-900 dark:text-white">
-                    @include('icons.logo')
-                    {{ config('app.name') }}
-                </span>
-            @else
-                <a href="{{ route('songs.index') }}" class="flex items-center gap-3 text-xl font-semibold text-gray-900 dark:text-white">
-                    @include('icons.logo')
-                    {{ config('app.name') }}
-                </a>
-            @endif
+            {{-- Logo e nome dell'app: solo testo, non sono un link (in nessuna pagina). --}}
+            <span class="flex items-center gap-3 text-xl font-semibold text-gray-900 dark:text-white">
+                @include('icons.logo')
+                {{ config('app.name') }}
+            </span>
 
             <div class="flex items-center gap-3">
                 @unless ($formPage)
