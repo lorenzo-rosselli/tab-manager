@@ -27,12 +27,6 @@
 | Gli errori compaiono in una finestra di messaggio (lo script gira senza console).
 #>
 
-param(
-    # Non fa niente (all'avvio non si installano aggiornamenti senza chiedere): resta perché l'update.ps1
-    # delle versioni precedenti, che installa questa, riapre l'app passandolo.
-    [switch] $SkipUpdate
-)
-
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot   # cartella del progetto (questo file è in "windows")

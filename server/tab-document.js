@@ -45,7 +45,7 @@ export function hexColor(value) {
     return null;
 }
 
-// "14pt" → 14 (come (int) in PHP: il numero iniziale, altrimenti 0).
+// "14pt" → 14 (il numero iniziale, altrimenti 0).
 const points = (value) => Number.parseInt(String(value ?? ''), 10) || 0;
 const allowedFont = (font) => (FONTS.includes(font) ? font : null);
 const allowedSize = (size) => (FONT_SIZES.includes(size) ? size : null);

@@ -53,7 +53,6 @@ Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in al
 
 Altre cose da sapere:
 - I brani non vengono toccati: prima di aggiornare ne fa comunque una copia in `Documenti\Tab Manager\Backup`.
-- Se sul computer sono rimasti file di versioni precedenti di Tab Manager che non servono più (compresi i programmi che le versioni precedenti avevano installato solo per sé), l'aggiornamento li toglie da solo.
 - Senza Internet la ricerca non riesce: te lo dice e puoi riprovare più tardi.
 - Se l'aggiornamento non riesce, rimette la versione di prima e mostra un messaggio con l'errore. I dettagli sono nel file `%LOCALAPPDATA%\TabManager\aggiornamento.log`.
 
