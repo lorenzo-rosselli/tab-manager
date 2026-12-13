@@ -20,7 +20,7 @@
 | - sotto, le pagine A4 (21 × 29,7 cm) con margini di 2 cm, disegnate da resources/js/tab-pages.js;
 | - gli ultimi pulsanti della barra inseriscono un'interruzione di pagina (anche con Ctrl+Invio) e,
 |   se è scelto il numero di corde, una tabulatura vuota in fondo al foglio; "INS" accende e spegne
-|   la sovrascrittura (anche con il tasto Ins).
+|   la sovrascrittura (anche con il tasto Ins); l'ultimo accende e spegne la selezione a colonna.
 | L'editor (Tiptap) è in resources/js/tab-editor.js e scrive il documento nel campo nascosto "tab".
 */
 
@@ -254,6 +254,12 @@ export function formPage({ song, old, errors }) {
                         aria-label="Sovrascrittura" aria-pressed="false"
                         data-command="toggleOverwrite" class="${BUTTON}">
                     <span class="text-xs font-semibold leading-none" aria-hidden="true">INS</span>
+                </button>
+
+                <button type="button" title="Selezione a colonna: trascinando, il mouse seleziona un rettangolo di caratteri (anche con Alt o con la rotella premuta)"
+                        aria-label="Selezione a colonna" aria-pressed="false"
+                        data-command="toggleColumnMode" class="${BUTTON}">
+                    ${icon('column-select')}
                 </button>
             </div>
 

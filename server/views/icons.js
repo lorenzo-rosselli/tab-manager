@@ -6,7 +6,7 @@
 | volta sola, la prima volta che servono. Il commento in cima a ogni file (fonte e licenza) non
 | finisce nelle pagine.
 | Fonti: Heroicons v2 outline (licenza MIT); il floppy "save" e l'evidenziatore "highlighter" da
-| Lucide (licenza ISC); allineamenti, "page-break", "tab-staff" e il logo disegnati per Tab Manager.
+| Lucide (licenza ISC); allineamenti, "page-break", "tab-staff", "column-select" e il logo disegnati per Tab Manager.
 */
 
 import { readFileSync } from 'node:fs';

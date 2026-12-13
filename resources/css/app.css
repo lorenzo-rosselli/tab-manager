@@ -41,6 +41,30 @@
     caret-shape: block;
 }
 
+/* Selezione a colonna (resources/js/column-select.js). Con il pulsante acceso il puntatore è una
+   croce; il blocco selezionato è azzurro come la selezione del browser, anche oltre la fine delle
+   righe corte (.tab-column-virtual); con un blocco largo zero si vede un cursore per riga. */
+.tab-sheet .ProseMirror.is-column-mode {
+    cursor: crosshair;
+}
+
+.tab-sheet .tab-column-selected,
+.tab-sheet .tab-column-virtual {
+    background-color: #b4d5fe;
+}
+
+/* I cursori: uno spazio largo zero con il bordo a sinistra (vedi widget() in column-select.js:
+   sono testo nel font della riga, quindi non cambiano l'altezza delle righe). */
+.tab-sheet .tab-column-caret {
+    border-left: 1px solid #111827;
+    margin-right: -1px;
+    animation: tab-column-blink 1s steps(1) infinite; /* tutti insieme: syncBlink() in column-select.js */
+}
+
+@keyframes tab-column-blink {
+    50% { border-left-color: transparent; }
+}
+
 /*
 | Pagine A4 (resources/js/tab-pages.js): il testo sta in .tab-sheet, con 2 cm di margine;
 | dietro, in .tab-paper-pages, le pagine bianche (21 × 29,7 cm, 1 cm di distanza tra l'una e l'altra)
