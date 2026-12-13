@@ -36,7 +36,7 @@
                         Aggiornamento disponibile: c'è solo quando su GitHub è uscita una versione più nuova di
                         quella installata (sempre sul computer di sviluppo, per provarla). Lo stato arriva già
                         con la pagina ($updateStatus, App\Services\UpdateChecker::status(), senza chiamare
-                        GitHub); resources/js/app.js lo aggiorna in background ogni 5 minuti (data-refresh-*).
+                        GitHub); resources/js/app.js lo aggiorna in background ogni 3 minuti (data-refresh-*).
                         Al clic cerca l'aggiornamento: finestra layouts/_update-check. Il pallino giallo (come il
                         logo) nell'angolo lo rende più visibile.
                     --}}

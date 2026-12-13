@@ -14,8 +14,9 @@ use Throwable;
  * di pubblicazione) è l'ultima versione. Lo stesso elenco serve a:
  * - status() / background(): il pulsante "Aggiornamento disponibile" nell'intestazione. status() legge
  *   solo il file (niente rete), così il layout lo mostra già nella pagina; background() aggiorna
- *   l'elenco quando ha più di 5 minuti (all'avvio lo chiama windows\tab-manager.ps1, poi la pagina ogni
- *   5 minuti), con un timeout breve; se GitHub non risponde riprova solo dopo 15 minuti.
+ *   l'elenco quando ha più di 3 minuti (lo chiama la pagina, in background: appena aperta e poi ogni
+ *   3 minuti), con un timeout breve; se GitHub non risponde riprova solo dopo 15 minuti. Mentre una
+ *   ricerca è in corso, le altre richieste non ne fanno partire una seconda.
  * - check(): la ricerca a mano (pulsante dell'intestazione o menu Opzioni → "Cerca aggiornamenti"),
  *   che scarica sempre l'elenco aggiornato.
  * - releases(): la finestra "Info aggiornamenti".
@@ -29,14 +30,20 @@ class UpdateChecker
     public const REPOSITORY = 'lorenzo-rosselli/tab-manager';
 
     /**
-     * Per quanti secondi l'elenco salvato vale senza richiederlo a GitHub (5 minuti).
+     * Per quanti secondi l'elenco salvato vale senza richiederlo a GitHub (3 minuti).
      */
-    public const RELEASES_TTL = 300;
+    public const RELEASES_TTL = 180;
 
     /**
      * Dopo un tentativo fallito in background, quanti secondi aspettare prima di riprovare (15 minuti).
      */
     public const RETRY_AFTER = 900;
+
+    /**
+     * Per quanti secondi vale il segno "ricerca in corso" di background() (30 secondi, più di qualsiasi
+     * tentativo): se la ricerca si interrompe senza finire, dopo questo tempo se ne può fare un'altra.
+     */
+    public const CHECKING_FOR = 30;
 
     /**
      * Timeout delle chiamate a GitHub: breve in background (il server PHP risponde a poche richieste
@@ -92,9 +99,9 @@ class UpdateChecker
     }
 
     /**
-     * Controllo in background: se l'elenco ha più di 5 minuti (e non c'è stato un errore negli ultimi
-     * 15 minuti) lo riscarica, con il timeout breve. Non lancia mai eccezioni: un errore si annota nel
-     * file e il pulsante resta com'era. Restituisce lo stato aggiornato.
+     * Controllo in background: se l'elenco ha più di 3 minuti (e non c'è stato un errore negli ultimi
+     * 15 minuti né c'è un'altra ricerca in corso) lo riscarica, con il timeout breve. Non lancia mai
+     * eccezioni: un errore si annota nel file e il pulsante resta com'era. Restituisce lo stato aggiornato.
      *
      * @return array{show: bool, version: ?string, refreshIn: int}
      */
@@ -103,6 +110,11 @@ class UpdateChecker
         $saved = $this->saved();
 
         if ($this->refreshIn($saved) === 0) {
+            // Segno "ricerca in corso" prima di chiamare GitHub: una richiesta che arriva nel frattempo
+            // (un'altra finestra, una pagina appena aperta) non ne fa partire una seconda, che senza
+            // Internet occuperebbe anche l'altro processo del server e farebbe aspettare le pagine.
+            // Il download riuscito riscrive il file senza il segno; un errore lo sostituisce con failed_at.
+            $this->save(['checking_at' => time()] + ($saved ?? ['releases' => []]));
             try {
                 $this->download(self::BACKGROUND_TIMEOUT);
             } catch (Throwable) {
@@ -137,7 +149,7 @@ class UpdateChecker
 
     /**
      * Tutte le Release, dalla più recente, per la finestra "Info aggiornamenti": versione, data, note
-     * già in HTML sicuro e se è quella installata. Usa l'elenco salvato se ha meno di 5 minuti, altrimenti
+     * già in HTML sicuro e se è quella installata. Usa l'elenco salvato se ha meno di 3 minuti, altrimenti
      * lo riscarica; senza Internet usa l'ultimo salvato (offline = vero). Se non c'è nessun elenco
      * lancia un'eccezione.
      *
@@ -189,9 +201,9 @@ class UpdateChecker
     }
 
     /**
-     * L'elenco salvato ({fetched_at, failed_at?, releases}), oppure null se non c'è o non si legge.
+     * L'elenco salvato ({fetched_at, failed_at?, checking_at?, releases}), oppure null se non c'è o non si legge.
      *
-     * @return array{fetched_at?: int, failed_at?: int, releases: list<array{tag: string, version: string, date: ?string, notes: string}>}|null
+     * @return array{fetched_at?: int, failed_at?: int, checking_at?: int, releases: list<array{tag: string, version: string, date: ?string, notes: string}>}|null
      */
     private function saved(): ?array
     {
@@ -211,14 +223,18 @@ class UpdateChecker
     }
 
     /**
-     * Fra quanti secondi l'elenco va riscaricato: 5 minuti dopo il download, oppure 15 minuti dopo un
-     * tentativo fallito più recente del download. 0 = subito.
+     * Fra quanti secondi l'elenco va riscaricato: 3 minuti dopo il download, oppure 15 minuti dopo un
+     * tentativo fallito più recente del download; mai mentre un'altra ricerca è in corso (al massimo
+     * 30 secondi). 0 = subito.
      */
     private function refreshIn(?array $saved): int
     {
         $due = (int) ($saved['fetched_at'] ?? 0) + self::RELEASES_TTL;
         if (isset($saved['failed_at']) && $saved['failed_at'] > ($saved['fetched_at'] ?? 0)) {
             $due = (int) $saved['failed_at'] + self::RETRY_AFTER;
+        }
+        if (isset($saved['checking_at'])) {
+            $due = max($due, (int) $saved['checking_at'] + self::CHECKING_FOR);
         }
 
         return max(0, $due - time());

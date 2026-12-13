@@ -8,9 +8,8 @@
 |    schede o menu; titolo e icona sono quelli di Tab Manager. Edge usa un profilo tutto suo
 |    (cartella %LOCALAPPDATA%\TabManager\Edge), separato dal browser di tutti i giorni.
 | 3. Quando la finestra viene chiusa, spegne il server.
-| All'avvio, dopo aver acceso il server, gli chiede di controllare se su GitHub c'è una versione
-| nuova (GET /updates/refresh, finestrella "Ricerca aggiornamenti"): così il pulsante "Aggiornamento
-| disponibile" compare già all'apertura. Se l'utente sceglie di installare un aggiornamento, il server scrive il tag in
+| La ricerca degli aggiornamenti non rallenta l'avvio: la fa la pagina, in background, dopo l'apertura
+| della finestra (pulsante "Aggiornamento disponibile"). Se l'utente sceglie di installare un aggiornamento, il server scrive il tag in
 | storage\app\private\update-request.txt: questo script, che resta acceso finché la finestra è
 | aperta, controlla quel file ogni due secondi; quando lo trova chiude la finestra, spegne il server
 | e avvia l'aggiornamento (update.ps1), che alla fine riapre l'app.
@@ -68,15 +67,38 @@ function Show-Error([string] $message) {
     [System.Windows.MessageBox]::Show($message, 'Tab Manager', 'OK', 'Error') | Out-Null
 }
 
-# Vero se qualcosa risponde su host:porta.
-function Test-Port([string] $hostName, [int] $number) {
+# Vero se qualcosa risponde su host:porta. Si aspetta al massimo 250 ms: su una porta chiusa Windows
+# riprova la connessione per circa 2 secondi prima di arrendersi, mentre un server acceso (anche quello
+# in WSL) risponde subito.
+function Test-Port([string] $hostName, [int] $number, [int] $timeoutMs = 250) {
+    $client = New-Object System.Net.Sockets.TcpClient
     try {
-        $client = New-Object System.Net.Sockets.TcpClient($hostName, $number)
-        $client.Dispose()
-        return $true
+        return ($client.ConnectAsync($hostName, $number).Wait($timeoutMs) -and $client.Connected)
     } catch {
-        return $false
+        return $false   # connessione rifiutata subito
+    } finally {
+        $client.Dispose()
     }
+}
+
+# Vero se la finestra di Edge dell'app mostra già una pagina di Tab Manager (il titolo inizia con
+# "Tab-Manager", vedi App\Services\AppVersion). Di solito la finestra è del processo appena avviato;
+# se Edge l'ha passata a un altro processo con lo stesso profilo, si cercano anche quelli.
+function Test-AppPage($process) {
+    $ids = @()
+    if ($process -and -not $process.HasExited) {
+        $ids += $process.Id
+    }
+    $ids += @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like "*$edgeProfile*" -and $_.CommandLine -notlike '*--type=*' } |
+        ForEach-Object { $_.ProcessId })
+    foreach ($id in ($ids | Select-Object -Unique)) {
+        $window = Get-Process -Id $id -ErrorAction SilentlyContinue
+        if ($window -and $window.MainWindowTitle -like 'Tab-Manager*') {
+            return $true
+        }
+    }
+    return $false
 }
 
 # Vero se è ancora aperta almeno una finestra/processo di Edge con il profilo di Tab Manager.
@@ -271,8 +293,11 @@ if (-not (Enter-Lock)) {
 }
 
 try {
-    # Se l'app non è già aperta, la finestrella "Tab Manager" compare subito.
-    if (-not (Test-Port '127.0.0.1' $port)) {
+    # Se l'app non è già aperta, la finestrella "Tab Manager" compare subito. Il risultato serve anche
+    # più sotto, per sapere se accendere il server: un altro avvio non può accenderlo nel frattempo,
+    # perché questo script tiene il lucchetto.
+    $running = Test-Port '127.0.0.1' $port
+    if (-not $running) {
         $splash = Start-Splash 'Tab Manager'
     }
 
@@ -322,7 +347,7 @@ try {
     }
 
     # Server web integrato di PHP, come fa "php artisan serve": cartella public e router di Laravel.
-    if (-not (Test-Port '127.0.0.1' $port)) {
+    if (-not $running) {
         Set-Splash 'Tab Manager' 'Avvio del server'
         # Una richiesta di aggiornamento rimasta da una chiusura non regolare non vale più.
         Remove-Item $updateRequest -Force -ErrorAction SilentlyContinue
@@ -336,21 +361,12 @@ try {
         }
 
         # Fino a 30 secondi: la prima volta WSL impiega qualche secondo ad accendersi.
-        for ($i = 0; $i -lt 120 -and -not (Test-Port '127.0.0.1' $port); $i++) {
-            Start-Sleep -Milliseconds 250
+        $wait = [System.Diagnostics.Stopwatch]::StartNew()
+        while (-not ($ready = Test-Port '127.0.0.1' $port) -and $wait.Elapsed.TotalSeconds -lt 30) {
+            Start-Sleep -Milliseconds 100
         }
-        if (-not (Test-Port '127.0.0.1' $port)) {
+        if (-not $ready) {
             throw "Il server dell'app non si è avviato (porta $port)."
-        }
-
-        # Ricerca degli aggiornamenti per il pulsante "Aggiornamento disponibile": se l'elenco delle
-        # Release salvato ha più di 5 minuti il server lo riscarica da GitHub (al massimo 3 secondi), così
-        # il pulsante compare già all'apertura. Al massimo 6 secondi; un errore non ferma l'avvio.
-        # È anche la prima richiesta a Laravel: le pagine successive trovano il codice già in memoria.
-        Set-Splash 'Tab Manager' 'Ricerca aggiornamenti'
-        try {
-            Invoke-WebRequest -Uri "$url/updates/refresh" -UseBasicParsing -TimeoutSec 6 | Out-Null
-        } catch {
         }
     }
 
@@ -364,7 +380,7 @@ try {
     $left = [int]($area.Left + ($area.Width - $width) / 2)
     $top = [int]($area.Top + ($area.Height - $height) / 2)
 
-    Start-Process -FilePath $edge -ArgumentList @(
+    $edgeProcess = Start-Process -FilePath $edge -PassThru -ArgumentList @(
         "--app=$url",
         "--user-data-dir=`"$edgeProfile`"",
         "--window-size=$width,$height",
@@ -374,9 +390,18 @@ try {
         '--hide-crash-restore-bubble'   # niente "Ripristina pagine" dopo la chiusura per l'aggiornamento
     )
 
-    # Edge impiega un attimo a mostrare la finestra: la finestrella resta ancora un paio di secondi.
+    # La finestrella resta finché la prima pagina non è caricata, cioè finché la finestra di Edge
+    # dell'app non ha il titolo della pagina ("Tab-Manager …"; al massimo 20 secondi), più un attimo
+    # perché Edge la disegni. Si guardano solo i processi di Edge con il profilo dell'app, così una
+    # scheda con lo stesso titolo nel browser di tutti i giorni (sviluppo) non conta.
     # Poi l'avvio è finito: si libera il lucchetto (un altro clic aprirà un'altra finestra).
-    Start-Sleep -Seconds 2
+    if ($splash) {
+        $wait = [System.Diagnostics.Stopwatch]::StartNew()
+        while ($wait.Elapsed.TotalSeconds -lt 20 -and -not (Test-AppPage $edgeProcess)) {
+            Start-Sleep -Milliseconds 150
+        }
+        Start-Sleep -Milliseconds 300
+    }
     Stop-Splash
     Exit-Lock
 
@@ -419,8 +444,9 @@ try {
             # Si liberano i lucchetti solo quando la porta è chiusa (al massimo 5 secondi): un avvio in
             # attesa trova la porta libera e accende un server nuovo.
             Stop-Server
-            for ($i = 0; $i -lt 20 -and (Test-Port '127.0.0.1' $port); $i++) {
-                Start-Sleep -Milliseconds 250
+            $wait = [System.Diagnostics.Stopwatch]::StartNew()
+            while ((Test-Port '127.0.0.1' $port) -and $wait.Elapsed.TotalSeconds -lt 5) {
+                Start-Sleep -Milliseconds 100
             }
             Exit-StopLock
         }
