@@ -118,6 +118,7 @@ try {
     }
 
     # Archivio dei brani (dal .env, come in setup.ps1): non si tocca, ma prima se ne fa una copia.
+    $backupFailed = $false
     $database = Get-EnvValue 'DB_DATABASE'
     if (-not $database) {
         $database = Join-Path $root 'database\database.sqlite'   # predefinito dell'app senza .env
@@ -126,6 +127,7 @@ try {
     if (Test-Path $database) {
         Write-Step "Copia di sicurezza dell'archivio dei brani..."
         if (-not (Invoke-Backup $database)) {
+            $backupFailed = $true
             Write-Host 'Non sono riuscito a fare la copia di sicurezza. L''archivio dei brani non viene comunque toccato.' -ForegroundColor Yellow
         }
     }
@@ -171,22 +173,31 @@ try {
         Remove-Item -LiteralPath $appDataDir -Force
     }
 
+    # Riepilogo finale in una finestra di messaggio: la finestra del terminale si chiude da sola
+    # ("Disinstalla Tab Manager.cmd" resta aperto solo in caso di errore), quindi le informazioni
+    # che servono dopo (dove sono i brani, quale cartella cancellare) stanno qui.
     Write-Host ''
     Write-Host 'Disinstallazione completata.' -ForegroundColor Green
+    $summary = "Tab Manager è stato disinstallato.`n`n"
+    $icon = 'Information'
     if (Test-Path $database) {
-        Write-Host "L'archivio dei brani NON è stato toccato: $database"
-        Write-Host "Le copie di sicurezza sono nella cartella Backup accanto."
+        $summary += "I brani NON sono stati toccati:`n$database`nLe copie di sicurezza sono nella cartella Backup accanto.`n`n"
+        if ($backupFailed) {
+            $summary += "Attenzione: non sono riuscito a fare la copia di sicurezza prima della disinstallazione.`n`n"
+            $icon = 'Warning'
+        }
         if ($insideApp) {
-            Write-Host 'ATTENZIONE: questo archivio è dentro la cartella dell''app. Prima di cancellarla,' -ForegroundColor Yellow
-            Write-Host 'rilancia "Installa Tab Manager.cmd" (lo sposta in Documenti\Tab Manager) oppure copialo altrove.' -ForegroundColor Yellow
+            $summary += "ATTENZIONE: questo archivio è dentro la cartella dell'app. Prima di cancellarla, " +
+                "rilancia `"Installa Tab Manager.cmd`" (lo sposta in Documenti\Tab Manager) oppure copialo altrove.`n`n"
+            $icon = 'Warning'
         }
     }
-    Write-Host ''
-    Write-Host "Ultimo passo, a mano: chiudi questa finestra e cancella la cartella dell'app"
-    Write-Host "  $root"
-    Write-Host ''
-    Write-Host 'Node.js resta installato, perché può servire ad altri programmi.'
-    Write-Host 'Se vuoi toglierlo, le istruzioni sono nel README, alla voce "Disinstallare".'
+    $summary += "Ultimo passo, a mano: cancella la cartella dell'app`n$root`n`n" +
+        "Node.js resta installato, perché può servire ad altri programmi. " +
+        "Se vuoi toglierlo, le istruzioni sono nel README, alla voce `"Disinstallare`"."
+    Write-Host $summary
+    Add-Type -AssemblyName PresentationFramework
+    [void] [System.Windows.MessageBox]::Show($summary, 'Tab Manager', 'OK', $icon)
     exit 0
 } catch {
     Write-Host ''

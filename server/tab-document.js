@@ -8,7 +8,7 @@
 |       ...
 |   ] }
 |
-| Questo file sa costruirlo (dati di prova), leggerlo in modo sicuro (solo ciò che l'app conosce)
+| Questo file sa crearlo vuoto, leggerlo in modo sicuro (solo ciò che l'app conosce)
 | e trasformarlo in HTML per l'anteprima. docx.js lo usa per il Word.
 */
 
@@ -18,45 +18,6 @@ import { ALIGNMENTS, FONTS, FONT_SIZES, HIGHLIGHTS } from './songs.js';
 // Documento vuoto: un solo paragrafo senza testo.
 export function emptyDocument() {
     return { type: 'doc', content: [{ type: 'paragraph' }] };
-}
-
-const filled = (value) => typeof value === 'string' && value.trim() !== '';
-
-// Seconda riga automatica: "Strumento: Basso - Nome del gruppo", oppure solo una delle due parti.
-// Stessa regola di resources/js/tab-editor.js.
-export function infoLine(instrument, band) {
-    return [filled(instrument) ? `Strumento: ${instrument.trim()}` : null, filled(band) ? band.trim() : null]
-        .filter(Boolean)
-        .join(' - ');
-}
-
-// Paragrafo "automatico" ("Artista - Titolo" oppure la riga di strumento e gruppo): centrato, con un
-// segno (grassetto o corsivo) e una dimensione. "auto" dice di che riga si tratta, "autoText" il testo
-// scritto in automatico: finché il testo non cambia, l'editor lo aggiorna quando cambiano i campi.
-function autoParagraph(kind, text, mark, size) {
-    return {
-        type: 'paragraph',
-        attrs: { textAlign: 'center', auto: kind, autoText: text },
-        content: [{ type: 'text', text, marks: [{ type: mark }, { type: 'textStyle', attrs: { fontSize: size } }] }],
-    };
-}
-
-// Costruisce un foglio con le righe automatiche e il testo dato (una riga = un paragrafo).
-// Usato dai dati di prova; nel form lo stesso lavoro lo fa resources/js/tab-editor.js.
-export function makeDocument(artist, title, instrument, band, text) {
-    const content = [];
-    const header = [artist.trim(), title.trim()].filter(Boolean).join(' - ');
-    if (header !== '') {
-        content.push(autoParagraph('header', header, 'bold', '16pt'));
-    }
-    const info = infoLine(instrument, band);
-    if (info !== '') {
-        content.push(autoParagraph('info', info, 'italic', '8pt'));
-    }
-    for (const line of text.split(/\r\n|\r|\n/)) {
-        content.push(line === '' ? { type: 'paragraph' } : { type: 'paragraph', content: [{ type: 'text', text: line }] });
-    }
-    return { type: 'doc', content };
 }
 
 /*

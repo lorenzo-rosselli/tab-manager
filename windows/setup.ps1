@@ -1,4 +1,4 @@
-﻿﻿<#
+﻿<#
 |--------------------------------------------------------------------------
 | Tab Manager – installazione e aggiornamento (lo avvia "Installa Tab Manager.cmd")
 |--------------------------------------------------------------------------
@@ -11,7 +11,7 @@
 |     perdere i brani;
 |  4. le librerie (npm install) e l'interfaccia compilata (npm run build);
 |  5. l'archivio: prima di aggiornarlo ne fa una copia in Documenti\Tab Manager\Backup, poi esegue
-|     le migrazioni nuove; la prima volta lo crea con i brani di prova;
+|     le migrazioni nuove; la prima volta lo crea vuoto;
 |  6. il collegamento "Tab Manager" sul desktop e nella cartella dell'app;
 |  7. la pulizia dei file che le versioni precedenti dell'app (basate su PHP) lasciavano sul computer:
 |     le loro librerie e i loro file nella cartella dell'app, e il PHP che avevano installato
@@ -59,6 +59,14 @@ function Write-Step([string] $text) {
     Write-Host "==> $text" -ForegroundColor Cyan
 }
 
+# Avviso in giallo per qualcosa che non è riuscito ma non ferma l'installazione. Se ce n'è almeno
+# uno, alla fine la finestra resta aperta finché non si preme Invio, così l'avviso si legge.
+$script:warnings = 0
+function Write-Notice([string] $text) {
+    Write-Host $text -ForegroundColor Yellow
+    $script:warnings++
+}
+
 # Rilegge il PATH di sistema e dell'utente: i programmi appena installati lo modificano.
 function Update-Path {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
@@ -89,7 +97,7 @@ function Invoke-Checked([string] $file, [string[]] $arguments) {
     }
 }
 
-# Comandi dell'archivio dei brani (server\cli.js): migrate, seed, backup.
+# Comandi dell'archivio dei brani (server\cli.js): migrate, backup.
 function Invoke-Cli([string[]] $arguments) {
     Invoke-Checked 'node.exe' (@('--disable-warning=ExperimentalWarning', 'server\cli.js') + $arguments)
 }
@@ -132,7 +140,7 @@ function Remove-AppPath([string] $relative) {
             Start-Sleep -Milliseconds 500
         }
     }
-    Write-Host "Non sono riuscito a togliere $relative (non serve più: si può cancellare a mano)." -ForegroundColor Yellow
+    Write-Notice "Non sono riuscito a togliere $relative (non serve più: si può cancellare a mano)."
 }
 
 # Pulizia dei resti delle versioni precedenti dell'app, basate su PHP (Laravel): librerie (vendor),
@@ -142,7 +150,7 @@ function Remove-PhpLeftovers {
     foreach ($relative in @('vendor', 'bootstrap', 'app', 'config', 'lang', 'routes', 'resources\views',
             'storage\framework', 'storage\app\public', 'database\migrations', 'database\seeders', 'database\factories',
             'composer.json', 'composer.lock', 'public\index.php', 'public\.htaccess', 'public\robots.txt',
-            'storage\logs\laravel.log')) {
+            'storage\logs\laravel.log', 'storage\logs\browser.log', 'database\database.sqlite.spostato')) {
         Remove-AppPath $relative
     }
 }
@@ -170,7 +178,7 @@ function Remove-PhpNew {
                 Remove-Item -LiteralPath $config -Force
             }
         } catch {
-            Write-Host "Non sono riuscito a togliere $herd (si può cancellare a mano)." -ForegroundColor Yellow
+            Write-Notice "Non sono riuscito a togliere $herd (si può cancellare a mano)."
         }
     }
 }
@@ -242,7 +250,6 @@ try {
     if (-not (Test-Path $database)) {
         Write-Step "Creo l'archivio dei brani: $database"
         Invoke-Cli @('migrate')
-        Invoke-Cli @('seed')
     } else {
         Write-Step "Copia di sicurezza dell'archivio, poi lo aggiorno (i brani restano)..."
         Invoke-Cli @('backup', "--label=prima dell'aggiornamento")
@@ -268,6 +275,10 @@ try {
     }
     Write-Host 'Installazione completata. Apro Tab Manager...' -ForegroundColor Green
     Start-Process -FilePath (Join-Path $root 'Tab Manager.lnk')
+    if ($script:warnings -gt 0) {
+        Write-Host ''
+        [void] (Read-Host 'Ci sono avvisi in giallo qui sopra. Premi Invio per chiudere questa finestra')
+    }
     exit 0
 } catch {
     Write-Host ''

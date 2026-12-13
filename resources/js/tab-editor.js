@@ -946,7 +946,7 @@ if (element) {
 
         return {
             header: [fields.artist.value.trim(), fields.title.value.trim()].filter(Boolean).join(' - '),
-            // "Strumento: Basso - Nome del gruppo" (stessa regola di infoLine in server/tab-document.js)
+            // "Strumento: Basso - Nome del gruppo", oppure solo una delle due parti
             info: [
                 fields.showInstrument.checked ? `Strumento: ${instrumentLabel}` : '',
                 fields.showBand.checked ? fields.band.value.trim() : '',
