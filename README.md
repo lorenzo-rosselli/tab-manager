@@ -16,7 +16,7 @@ L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o 
    - installa **PHP** e **Composer** (con [php.new](https://php.new)) e **Node.js** (con `winget`), se mancano: per Node.js Windows chiede una conferma;
    - scarica le librerie, compila l'interfaccia e prepara il database con tre brani di prova;
    - crea il collegamento **Tab Manager** sul desktop e nella cartella dell'app, e apre l'app.
-5. Da qui in poi si usa solo il collegamento **Tab Manager**: si apre in una finestra dedicata. Mentre parte compare per qualche secondo la finestrella **"Avvio di Tab Manager…"**: basta un clic, cliccare di nuovo non serve.
+5. Da qui in poi si usa solo il collegamento **Tab Manager**: si apre in una finestra dedicata. Mentre parte compare per qualche secondo la finestrella **"Tab Manager"**, che mostra il passaggio in corso (avvio del server, apertura della finestra): basta un clic, cliccare di nuovo non serve.
 
 ## I tuoi brani: dove sono e come non perderli
 
@@ -45,7 +45,7 @@ Conserva lo ZIP su una chiavetta, nel cloud o mandalo per email a te stesso.
 
 ## Aggiornamento
 
-Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in alto a destra, prima del pulsante +, compare l'icona con le **frecce che girano** e un pallino giallo (**Aggiornamento disponibile**). Tab Manager controlla all'avvio e poi ogni 5 minuti. Puoi anche cercare a mano in qualsiasi momento: ingranaggio → **Cerca aggiornamenti**. In entrambi i casi Tab Manager cerca la versione più nuova:
+Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in alto a destra, prima del pulsante +, compare l'icona con le **frecce che girano** e un pallino giallo (**Aggiornamento disponibile**). Tab Manager controlla appena si apre la finestra, mentre lo stai già usando, e poi ogni 3 minuti. Puoi anche cercare a mano in qualsiasi momento: ingranaggio → **Cerca aggiornamenti**. In entrambi i casi Tab Manager cerca la versione più nuova:
 - se c'è, chiede se vuoi scaricarla. Con **Sì** l'app si chiude e compare la finestrella "Aggiornamento di Tab Manager in corso", che mostra il passaggio in corso. Dopo qualche minuto Tab Manager si riapre da solo, con una finestra che dice a quale versione è arrivato e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito;
 - se non c'è, te lo dice. Con **No** o **OK** torni all'app.
 

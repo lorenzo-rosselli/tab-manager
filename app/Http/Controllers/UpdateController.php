@@ -27,7 +27,7 @@ class UpdateController extends Controller
 
     /**
      * GET /updates/refresh: controllo in background per il pulsante "Aggiornamento disponibile"
-     * (all'avvio lo chiama windows\tab-manager.ps1, poi la pagina ogni 5 minuti). Riscarica l'elenco solo se
+     * (lo chiama la pagina appena aperta, poi ogni 3 minuti). Riscarica l'elenco solo se
      * serve e non dà mai errore: nel peggiore dei casi il pulsante resta com'era.
      */
     public function refresh(UpdateChecker $checker): JsonResponse
