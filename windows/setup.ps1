@@ -1,29 +1,23 @@
-﻿<#
+﻿﻿<#
 |--------------------------------------------------------------------------
 | Tab Manager – installazione e aggiornamento (lo avvia "Installa Tab Manager.cmd")
 |--------------------------------------------------------------------------
-| Prepara tutto ciò che serve per usare l'app su questo computer. Per prima cosa svuota
-| storage\framework\views (le pagine compilate da Laravel), così dopo un aggiornamento si vedono
-| subito quelle nuove. Poi:
-|  1. PHP e Composer. Se nel computer c'è WSL (Ubuntu) con PHP 8.4 o più recente e Composer, usa
-|     quelli: Smart App Control controlla solo i programmi di Windows, non quelli Linux di WSL, quindi
-|     funzionano anche quando Windows blocca il php.exe (l'app poi usa lo stesso PHP, vedi
-|     tab-manager.ps1). Altrimenti PHP e Composer di php.new (come nella documentazione di Laravel),
-|     installati se mancano. Tab Manager usa sempre questo PHP, anche se sul computer ce n'è già un
-|     altro (per esempio quello di XAMPP): php.new lo installa nella sua cartella
-|     (%USERPROFILE%\.config\herd-lite\bin) senza toccare l'altro, e per i comandi di questa
-|     installazione la sua cartella viene messa per prima nel PATH. Così le due versioni non vanno
-|     in conflitto;
-|  2. Node.js, se manca (con winget, già presente in Windows 11);
-|  3. le librerie PHP (composer install) e JavaScript (npm install);
-|  4. l'interfaccia compilata (npm run build);
-|  5. la configurazione (.env, solo la prima volta);
-|  6. l'archivio dei brani in Documenti\Tab Manager\database.sqlite, fuori dalla cartella dell'app
+| Prepara tutto ciò che serve per usare l'app su questo computer:
+|  1. Node.js (versione LTS, con winget, già presente in Windows 11), se manca o è più vecchio della
+|     22.13: è il motore dell'app (server, archivio SQLite incluso) e serve a compilare l'interfaccia;
+|  2. la configurazione (.env, solo la prima volta);
+|  3. l'archivio dei brani in Documenti\Tab Manager\database.sqlite, fuori dalla cartella dell'app
 |     (scritto nel .env come DB_DATABASE): l'app si può cancellare, riscaricare e aggiornare senza
 |     perdere i brani;
-|  7. il database: prima di aggiornarlo ne fa una copia in Documenti\Tab Manager\Backup;
-|     la prima volta lo crea con i brani di prova;
-|  8. il collegamento "Tab Manager" sul desktop e nella cartella dell'app, e avvia l'app.
+|  4. le librerie (npm install) e l'interfaccia compilata (npm run build);
+|  5. l'archivio: prima di aggiornarlo ne fa una copia in Documenti\Tab Manager\Backup, poi esegue
+|     le migrazioni nuove; la prima volta lo crea con i brani di prova;
+|  6. il collegamento "Tab Manager" sul desktop e nella cartella dell'app;
+|  7. la pulizia dei file che le versioni precedenti dell'app (basate su PHP) lasciavano sul computer:
+|     le loro librerie e i loro file nella cartella dell'app, e il PHP che avevano installato
+|     (%USERPROFILE%\.config\herd-lite, con la sua voce nel PATH). Si fa solo alla fine, quando tutto
+|     il resto è riuscito: se l'installazione si ferma prima, la versione precedente funziona ancora;
+|  8. avvia l'app.
 |
 | Si può rilanciare quando si vuole: è anche il modo per aggiornare l'app a mano. L'aggiornamento
 | automatico (update.ps1) lo esegue con -NoLaunch: alla fine non apre l'app, ci pensa lui.
@@ -57,9 +51,7 @@ $root = Split-Path -Parent $PSScriptRoot   # cartella dell'app
 $dataDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Tab Manager'   # anche con Documenti su OneDrive
 $database = Join-Path $dataDir 'database.sqlite'
 $backupDir = Join-Path $dataDir 'Backup'
-$herdBin = Join-Path $env:USERPROFILE '.config\herd-lite\bin'
-$wsl = Join-Path $env:WINDIR 'System32\wsl.exe'
-$useWsl = $false
+$minimumNode = [Version] '22.13.0'   # la prima versione con il modulo SQLite (node:sqlite) senza opzioni
 Set-Location $root
 
 function Write-Step([string] $text) {
@@ -67,18 +59,26 @@ function Write-Step([string] $text) {
     Write-Host "==> $text" -ForegroundColor Cyan
 }
 
-# Rilegge il PATH di sistema e dell'utente (i programmi appena installati lo modificano) e mette
-# per prima la cartella del PHP di php.new: "php" e "composer" sono sempre quelli, anche se nel
-# PATH c'è un altro PHP. Vale solo per questa installazione, non cambia le impostazioni del PC.
+# Rilegge il PATH di sistema e dell'utente: i programmi appena installati lo modificano.
 function Update-Path {
-    $paths = ([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
-        [Environment]::GetEnvironmentVariable('Path', 'User')) -split ';' |
-        Where-Object { $_ -and ($_.TrimEnd('\') -ne $herdBin) }
-    $env:Path = (@($herdBin) + $paths) -join ';'
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+        [Environment]::GetEnvironmentVariable('Path', 'User')
 }
 
 function Test-Command([string] $name) {
     return [bool](Get-Command $name -ErrorAction SilentlyContinue)
+}
+
+# Versione di Node.js installata, oppure null se manca.
+function Get-NodeVersion {
+    if (-not (Test-Command 'node.exe') -or -not (Test-Command 'npm.cmd')) {
+        return $null
+    }
+    try {
+        return [Version] ((& node.exe --version).Trim().TrimStart('v'))
+    } catch {
+        return $null
+    }
 }
 
 # Esegue un programma e si ferma se non riesce.
@@ -89,46 +89,9 @@ function Invoke-Checked([string] $file, [string[]] $arguments) {
     }
 }
 
-# Vero se WSL c'è e il comando dà codice 0 (per esempio: php con la versione giusta, composer).
-function Test-Wsl([string[]] $command) {
-    if (-not (Test-Path $wsl)) {
-        return $false
-    }
-    $ErrorActionPreference = 'Continue'   # un messaggio di errore di wsl.exe non deve fermare lo script
-    try {
-        $null | & $wsl --exec @command 2>$null | Out-Null
-        return $LASTEXITCODE -eq 0
-    } catch {
-        return $false
-    }
-}
-
-# Un percorso di Windows visto da WSL: C:\Users\... → /mnt/c/Users/...
-function ConvertTo-WslPath([string] $path) {
-    $full = [System.IO.Path]::GetFullPath($path)
-    if ($full -notmatch '^([A-Za-z]):\\(.*)$') {
-        throw "WSL non può raggiungere questo percorso: $path"
-    }
-    return '/mnt/' + $Matches[1].ToLower() + '/' + ($Matches[2] -replace '\\', '/')
-}
-
-# php e composer: in WSL (nella cartella dell'app, con il percorso dell'archivio tradotto per
-# Linux: una variabile d'ambiente vince sul .env) oppure quelli di php.new.
-function Invoke-Php([string[]] $arguments) {
-    if ($useWsl) {
-        Invoke-Checked $wsl (@('--cd', $root, '--exec', 'env', "DB_DATABASE=$(ConvertTo-WslPath $database)", 'php') + $arguments)
-    } else {
-        Invoke-Checked 'php' $arguments
-    }
-}
-
-function Invoke-Composer([string[]] $arguments) {
-    if ($useWsl) {
-        # Il PHP di WSL di solito non ha l'estensione gd, che PHPWord chiede solo per le immagini.
-        Invoke-Checked $wsl (@('--cd', $root, '--exec', 'composer') + $arguments + @('--ignore-platform-req=ext-gd'))
-    } else {
-        Invoke-Checked 'composer' $arguments
-    }
+# Comandi dell'archivio dei brani (server\cli.js): migrate, seed, backup.
+function Invoke-Cli([string[]] $arguments) {
+    Invoke-Checked 'node.exe' (@('--disable-warning=ExperimentalWarning', 'server\cli.js') + $arguments)
 }
 
 # Valore di una variabile nel file .env (null se manca o è commentata).
@@ -140,20 +103,76 @@ function Get-EnvValue([string] $name) {
     return ($line -replace "^\s*$name\s*=\s*", '').Trim().Trim('"', "'")
 }
 
-# Scrive DB_DATABASE nel .env, subito dopo DB_CONNECTION (toglie le righe DB_DATABASE vecchie,
-# anche commentate). Il percorso va tra apici (contiene spazi) e con le barre "/", che PHP accetta.
+# Scrive DB_DATABASE nel .env (toglie le righe DB_DATABASE vecchie, anche commentate). Il percorso va
+# tra apici (contiene spazi) e con le barre "/", che Node accetta anche su Windows.
 function Set-DatabasePath([string] $path) {
     $value = $path -replace '\\', '/'
-    $lines = Get-Content '.env' | Where-Object { $_ -notmatch '^\s*#?\s*DB_DATABASE\s*=' }
-    $lines = $lines | ForEach-Object {
-        if ($_ -match '^\s*DB_CONNECTION\s*=') { $_; "DB_DATABASE='$value'" } else { $_ }
-    }
+    $lines = @(Get-Content '.env' | Where-Object { $_ -notmatch '^\s*#?\s*DB_DATABASE\s*=' })
+    $lines += "DB_DATABASE='$value'"
     [System.IO.File]::WriteAllLines((Join-Path $root '.env'), [string[]] $lines)   # UTF-8 senza BOM
 }
 
 # Stesso percorso? (maiuscole, barre e percorsi relativi non contano)
 function Test-SamePath([string] $a, [string] $b) {
     return [System.IO.Path]::GetFullPath($a).TrimEnd('\') -ieq [System.IO.Path]::GetFullPath($b).TrimEnd('\')
+}
+
+# Cancella una cartella o un file della cartella dell'app, se c'è (riprova per qualche secondo se è in uso).
+function Remove-AppPath([string] $relative) {
+    $path = Join-Path $root $relative
+    if (-not (Test-Path -LiteralPath $path)) {
+        return
+    }
+    for ($i = 0; $i -lt 10; $i++) {
+        try {
+            Remove-Item -LiteralPath $path -Recurse -Force
+            Write-Host "Tolto: $relative"
+            return
+        } catch {
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    Write-Host "Non sono riuscito a togliere $relative (non serve più: si può cancellare a mano)." -ForegroundColor Yellow
+}
+
+# Pulizia dei resti delle versioni precedenti dell'app, basate su PHP (Laravel): librerie (vendor),
+# file di servizio e codice che questa versione non usa più. Non tocca mai i file .sqlite (in una
+# vecchia installazione l'archivio poteva essere in database\database.sqlite).
+function Remove-PhpLeftovers {
+    foreach ($relative in @('vendor', 'bootstrap', 'app', 'config', 'lang', 'routes', 'resources\views',
+            'storage\framework', 'storage\app\public', 'database\migrations', 'database\seeders', 'database\factories',
+            'composer.json', 'composer.lock', 'public\index.php', 'public\.htaccess', 'public\robots.txt',
+            'storage\logs\laravel.log')) {
+        Remove-AppPath $relative
+    }
+}
+
+# Il PHP che le versioni precedenti dell'app installavano con php.new: cartella
+# %USERPROFILE%\.config\herd-lite e la sua voce nel PATH dell'utente.
+function Remove-PhpNew {
+    $herd = Join-Path $env:USERPROFILE '.config\herd-lite'
+    $herdBin = Join-Path $herd 'bin'
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($userPath) {
+        $entries = $userPath -split ';' | Where-Object { $_ }
+        $kept = $entries | Where-Object { $_.TrimEnd('\') -ine $herdBin }
+        if (@($kept).Count -ne @($entries).Count) {
+            [Environment]::SetEnvironmentVariable('Path', ($kept -join ';'), 'User')
+            Write-Host "Tolto dal PATH dell'utente: $herdBin"
+        }
+    }
+    if (Test-Path -LiteralPath $herd) {
+        try {
+            Remove-Item -LiteralPath $herd -Recurse -Force
+            Write-Host "Tolto il PHP di php.new: $herd"
+            $config = Split-Path -Parent $herd
+            if ((Test-Path -LiteralPath $config) -and -not (Get-ChildItem -LiteralPath $config -Force)) {
+                Remove-Item -LiteralPath $config -Force
+            }
+        } catch {
+            Write-Host "Non sono riuscito a togliere $herd (si può cancellare a mano)." -ForegroundColor Yellow
+        }
+    }
 }
 
 try {
@@ -176,120 +195,71 @@ try {
         Where-Object { $_.FullName -notmatch '\\(node_modules|vendor)\\' } |
         Unblock-File -ErrorAction SilentlyContinue
 
-    # Pagine già compilate da Laravel (storage\framework\views): si cancellano a ogni installazione
-    # e aggiornamento, tranne .gitignore. Laravel ricompila una vista Blade solo se il file della vista
-    # è più recente di quello compilato, ma i file estratti da uno ZIP di GitHub hanno la data del
-    # commit, che può essere più vecchia: senza questa pulizia l'app continuerebbe a mostrare le
-    # pagine della versione precedente. Alla prima apertura Laravel le ricompila da sole.
-    $compiledViews = Join-Path $root 'storage\framework\views'
-    if (Test-Path $compiledViews) {
-        Get-ChildItem -LiteralPath $compiledViews -File -Force |
-            Where-Object { $_.Name -ne '.gitignore' } |
-            Remove-Item -Force -ErrorAction SilentlyContinue
-    }
-
     Update-Path
 
-    # 1. PHP e Composer: quelli di WSL, se ci sono; altrimenti quelli di php.new
-    #    (anche se sul computer c'è già un altro PHP)
-    $herdPhp = Join-Path $herdBin 'php.exe'
-    if (Test-Wsl @('php', '-r', 'exit(PHP_VERSION_ID >= 80401 ? 0 : 1);')) {
-        if (-not (Test-Wsl @('composer', '--version'))) {
-            throw "In WSL c'è PHP ma non Composer.`nInstallalo in Ubuntu (https://getcomposer.org/download) e rilancia l'installazione."
-        }
-        $useWsl = $true
-        Write-Host "PHP $($null | & $wsl --exec php -r 'echo PHP_VERSION;') (WSL)"
-    } elseif (-not (Test-Path $herdPhp) -or -not (Test-Command 'composer')) {
-        Write-Step 'Installo PHP e Composer (php.new), accanto a eventuali altre versioni di PHP...'
-        # Comando ufficiale di php.new, in un PowerShell separato.
-        $phpNew = "Set-ExecutionPolicy Bypass -Scope Process -Force; " +
-            "[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; " +
-            "iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))"
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command $phpNew
-        Update-Path
-        if (-not (Test-Path $herdPhp) -or -not (Test-Command 'composer')) {
-            throw "Non sono riuscito a installare PHP e Composer.`nInstallali da https://php.new e rilancia l'installazione."
-        }
-    }
-    if (-not $useWsl) {
-        # Le librerie del progetto chiedono PHP 8.4 o più recente.
-        & $herdPhp -r "exit(version_compare(PHP_VERSION, '8.4.0', '<') ? 1 : 0);"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Serve PHP 8.4 o più recente (trovato: $(& $herdPhp -r 'echo PHP_VERSION;')).`nAggiornalo rilanciando il comando di https://php.new e poi rilancia l'installazione."
-        }
-        Write-Host "PHP $(& $herdPhp -r 'echo PHP_VERSION;') ($herdPhp)"
-    }
-
-    # 2. Node.js (serve solo per compilare l'interfaccia)
-    if (-not (Test-Command 'npm.cmd')) {
-        Write-Step 'Installo Node.js (winget): Windows potrebbe chiedere una conferma...'
+    # 1. Node.js
+    $nodeVersion = Get-NodeVersion
+    if (-not $nodeVersion -or $nodeVersion -lt $minimumNode) {
         if (-not (Test-Command 'winget')) {
-            throw "Node.js non è installato e winget non è disponibile.`nInstalla Node.js (versione LTS) da https://nodejs.org e rilancia l'installazione."
+            throw "Serve Node.js $minimumNode o più recente e winget non è disponibile.`nInstalla Node.js (versione LTS) da https://nodejs.org e rilancia l'installazione."
         }
-        & winget install --id OpenJS.NodeJS.LTS --exact --silent --accept-source-agreements --accept-package-agreements
+        if ($nodeVersion) {
+            Write-Step "Aggiorno Node.js ($nodeVersion → ultima LTS, con winget): Windows potrebbe chiedere una conferma..."
+            & winget upgrade --id OpenJS.NodeJS.LTS --exact --silent --accept-source-agreements --accept-package-agreements
+        }
         Update-Path
-        if (-not (Test-Command 'npm.cmd')) {
-            throw "Non sono riuscito a installare Node.js.`nInstallalo (versione LTS) da https://nodejs.org e rilancia l'installazione."
+        if (-not (Get-NodeVersion) -or (Get-NodeVersion) -lt $minimumNode) {
+            Write-Step 'Installo Node.js (versione LTS, con winget): Windows potrebbe chiedere una conferma...'
+            & winget install --id OpenJS.NodeJS.LTS --exact --silent --accept-source-agreements --accept-package-agreements
+            Update-Path
+        }
+        $nodeVersion = Get-NodeVersion
+        if (-not $nodeVersion -or $nodeVersion -lt $minimumNode) {
+            throw "Serve Node.js $minimumNode o più recente (trovato: $(if ($nodeVersion) { $nodeVersion } else { 'nessuno' })).`nInstalla Node.js (versione LTS) da https://nodejs.org e rilancia l'installazione."
         }
     }
-    Write-Host "Node.js $(& node --version)"
+    Write-Host "Node.js $nodeVersion"
 
-    # 3. Configurazione (.env), solo se non c'è ancora
-    $newEnv = -not (Test-Path '.env')
-    if ($newEnv) {
+    # 2. Configurazione (.env), solo se non c'è ancora
+    if (-not (Test-Path '.env')) {
         Write-Step 'Preparo la configurazione (.env)...'
         Copy-Item '.env.example' '.env'
     }
 
-    # 4. Archivio dei brani in Documenti\Tab Manager, fuori dalla cartella dell'app.
+    # 3. Archivio dei brani in Documenti\Tab Manager, fuori dalla cartella dell'app.
     New-Item -ItemType Directory -Force -Path $dataDir, $backupDir | Out-Null
     if (-not ((Get-EnvValue 'DB_DATABASE') -and (Test-SamePath (Get-EnvValue 'DB_DATABASE') $database))) {
         Set-DatabasePath $database
     }
     Write-Host "Archivio dei brani: $database"
 
-    # 5. Librerie
-    # Le cartelle in cui Laravel scrive (bootstrap\cache e storage, con le sottocartelle) non devono
-    # avere l'attributo "sola lettura". Windows e OneDrive lo mettono spesso sulle cartelle che
-    # gestiscono (per esempio la Scrivania sincronizzata), anche se in realtà ci si può scrivere; PHP su
-    # Windows però guarda solo quell'attributo e Laravel si ferma con "The ...\bootstrap\cache directory
-    # must be present and writable". attrib -r toglie solo il segno, non tocca il contenuto dei file.
-    foreach ($folder in @('bootstrap\cache', 'storage')) {
-        $path = Join-Path $root $folder
-        if (Test-Path $path) {
-            $null | & attrib.exe -r $path | Out-Null                            # la cartella stessa
-            $null | & attrib.exe -r (Join-Path $path '*') /s /d | Out-Null      # file e sottocartelle
-        }
-    }
-
-    Write-Step 'Scarico le librerie PHP (composer install)...'
-    Invoke-Composer @('install', '--no-interaction', '--no-progress')
-
-    if ($newEnv -or -not (Get-EnvValue 'APP_KEY')) {
-        Invoke-Php @('artisan', 'key:generate', '--force')
-    }
-
-    Write-Step "Scarico le librerie JavaScript e compilo l'interfaccia (npm)..."
+    # 4. Librerie e interfaccia
+    Write-Step "Scarico le librerie e compilo l'interfaccia (npm)..."
     Invoke-Checked 'npm.cmd' @('install', '--no-fund', '--no-audit')
     Invoke-Checked 'npm.cmd' @('run', 'build')
 
-    # 6. Database (prima di aggiornarlo, una copia nella cartella Backup)
-    $newDatabase = -not (Test-Path $database)
-    if ($newDatabase) {
-        Write-Step "Creo il database dei brani: $database"
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $database) | Out-Null
-        New-Item -ItemType File -Path $database | Out-Null
-        Invoke-Php @('artisan', 'migrate', '--force')
-        Invoke-Php @('artisan', 'db:seed', '--force')
+    # 5. Archivio (prima di aggiornarlo, una copia nella cartella Backup)
+    if (-not (Test-Path $database)) {
+        Write-Step "Creo l'archivio dei brani: $database"
+        Invoke-Cli @('migrate')
+        Invoke-Cli @('seed')
     } else {
-        Write-Step "Copia di sicurezza dell'archivio, poi aggiorno il database (i brani restano)..."
-        Invoke-Php @('artisan', 'tab:backup', "--label=prima dell'aggiornamento")
-        Invoke-Php @('artisan', 'migrate', '--force')
+        Write-Step "Copia di sicurezza dell'archivio, poi lo aggiorno (i brani restano)..."
+        Invoke-Cli @('backup', "--label=prima dell'aggiornamento")
+        Invoke-Cli @('migrate')
     }
 
-    # 7. Collegamenti e avvio
+    # 6. Collegamenti
     Write-Step 'Creo i collegamenti...'
     & (Join-Path $PSScriptRoot 'install-shortcut.ps1')
+
+    # 7. Resti delle versioni precedenti (solo ora che tutto il resto è riuscito)
+    if ((Test-Path (Join-Path $root 'vendor')) -or (Test-Path (Join-Path $root 'composer.json')) -or
+        (Test-Path (Join-Path $env:USERPROFILE '.config\herd-lite'))) {
+        Write-Step 'Tolgo i file delle versioni precedenti che non servono più...'
+        Remove-PhpLeftovers
+        Remove-PhpNew
+    }
 
     Write-Host ''
     if ($NoLaunch) {

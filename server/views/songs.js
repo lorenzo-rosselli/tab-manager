@@ -1,0 +1,241 @@
+/*
+|--------------------------------------------------------------------------
+| Pagine dei brani: Libreria, anteprima e conferma dell'eliminazione
+|--------------------------------------------------------------------------
+| Il form (nuovo brano / modifica) è in form.js.
+| Ogni funzione restituisce il contenuto della pagina; la struttura comune la aggiunge layout.js.
+*/
+
+import { html, raw } from '../html.js';
+import { instrumentLabel } from '../instrument.js';
+import { toHtml } from '../tab-document.js';
+import { vite } from '../vite.js';
+import { icon } from './icons.js';
+
+// Indirizzo della Libreria con i parametri non vuoti, es. /songs?q=queen&sort=artist%2C-title
+export function indexUrl(params = {}) {
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value));
+    const text = query.toString();
+    return text ? `/songs?${text}` : '/songs';
+}
+
+// "2026-11-25 17:05:12" (UTC, come nell'archivio) → "25/11/2026" (ora locale).
+function day(value) {
+    const date = new Date(String(value ?? '').replace(' ', 'T') + 'Z');
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+const iconLink = 'rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white';
+
+/*
+| Pulsante "Elimina" + finestra di conferma (modale), senza JavaScript.
+| Usa l'API Popover di HTML:
+| - il pulsante con popovertarget="..." apre il pannello con quell'id;
+| - il browser lo mostra in primo piano sopra uno sfondo scuro (::backdrop);
+| - "m-auto h-fit" lo centra: il reset CSS di Tailwind azzera i margini, quindi va rimesso margin: auto;
+| - si chiude con "Annulla", con il tasto Esc o cliccando fuori.
+*/
+export function deleteButton(song) {
+    const id = `delete-song-${song.id}`;
+    return html`
+<button type="button" popovertarget="${id}" title="Elimina" aria-label="Elimina"
+        class="cursor-pointer rounded-md p-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950 dark:hover:text-red-300">
+    ${icon('trash')}
+</button>
+
+<div id="${id}" popover role="alertdialog" aria-labelledby="${id}-title"
+     class="m-auto h-fit w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 text-left text-gray-900 shadow-xl backdrop:bg-black/40 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+    <h2 id="${id}-title" class="mb-2 text-lg font-semibold">Eliminare il brano?</h2>
+    <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
+        ${song.artist} - ${song.title} verrà eliminato definitivamente.
+    </p>
+
+    <div class="flex justify-end gap-2">
+        <button type="button" popovertarget="${id}" popovertargetaction="hide"
+                title="Annulla" aria-label="Annulla"
+                class="cursor-pointer ${iconLink}">
+            ${icon('x-mark')}
+        </button>
+
+        <form method="POST" action="/songs/${song.id}">
+            <input type="hidden" name="_method" value="DELETE">
+            <button type="submit" title="Conferma eliminazione" aria-label="Conferma eliminazione"
+                    class="cursor-pointer rounded-md bg-red-700 p-2 text-white hover:bg-red-800">
+                ${icon('trash')}
+            </button>
+        </form>
+    </div>
+</div>`;
+}
+
+const chevron = (direction) => icon(direction === 'asc' ? 'chevron-up' : 'chevron-down');
+
+/*
+| Libreria: l'elenco dei brani, con ricerca, ordinamento e backup.
+| data: { songs, search, sortParam, columns } (vedi routes.js).
+*/
+export function indexPage({ songs, search, sortParam, columns }) {
+    const sorted = columns.filter((column) => column.direction).sort((a, b) => a.position - b.position);
+
+    let body;
+    if (songs.length === 0 && search !== '') {
+        body = html`<p class="text-gray-500 dark:text-gray-400">Nessun brano trovato per «${search}».</p>`;
+    } else if (songs.length === 0) {
+        body = html`
+        <p class="text-gray-500 dark:text-gray-400">
+            Nessun brano in archivio.
+            <a href="/songs/create" class="text-gray-900 underline dark:text-white">Aggiungi il primo</a>.
+        </p>`;
+    } else {
+        body = html`
+        ${sortParam !== '' && html`
+            <div class="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                <span>Ordinato per:</span>
+                ${sorted.map((column) => html`
+                    <span class="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2 py-0.5 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
+                        ${column.label}
+                        <span class="inline-flex *:size-3.5" aria-hidden="true">${chevron(column.direction)}</span>
+                        <span class="sr-only">${column.direction === 'asc' ? '(crescente)' : '(decrescente)'}</span>
+                    </span>`)}
+                <a href="${indexUrl({ q: search })}"
+                   title="Azzera ordinamento" aria-label="Azzera ordinamento"
+                   class="rounded-md p-1.5 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                    ${icon('x-mark')}
+                </a>
+            </div>`}
+
+        <div class="overflow-x-auto rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-gray-50 text-gray-600 dark:bg-gray-950 dark:text-gray-300">
+                    <tr>
+                        ${columns.map((column) => html`
+                            <th class="px-4 py-3 font-medium"
+                                ${column.direction && raw(`aria-sort="${column.direction === 'asc' ? 'ascending' : 'descending'}"`)}>
+                                <a href="${column.url}" title="${column.hint}"
+                                   class="inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-white ${column.direction ? 'text-gray-900 dark:text-white' : ''}">
+                                    ${column.label}
+                                    ${column.direction && html`
+                                        <span class="inline-flex *:size-4">${chevron(column.direction)}</span>
+                                        ${sorted.length > 1 && html`<span class="text-xs">${column.position}</span>`}`}
+                                </a>
+                            </th>`)}
+                        <th class="px-4 py-3 font-medium text-right">Azioni</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    ${songs.map((song) => html`
+                        <tr class="relative hover:bg-gray-100 dark:hover:bg-gray-700/60">
+                            <td class="px-4 py-3">${song.artist}</td>
+                            <td class="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                                <a href="/songs/${song.id}" class="after:absolute after:inset-0">${song.title}</a>
+                            </td>
+                            <td class="px-4 py-3">${song.band ?? '—'}</td>
+                            <td class="px-4 py-3">${instrumentLabel(song.instrument)}</td>
+                            <td class="px-4 py-3">${day(song.updated_at)}</td>
+                            <td class="relative z-10 px-4 py-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    <a href="/songs/${song.id}/edit" title="Modifica" aria-label="Modifica"
+                                       class="rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white">
+                                        ${icon('pencil')}
+                                    </a>
+                                    <a href="/songs/${song.id}/docx" title="Scarica .docx" aria-label="Scarica .docx"
+                                       class="rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white">
+                                        ${icon('download')}
+                                    </a>
+                                    ${deleteButton(song)}
+                                </div>
+                            </td>
+                        </tr>`)}
+                </tbody>
+            </table>
+        </div>`;
+    }
+
+    return html`
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">Libreria</h1>
+
+        <form method="GET" action="/songs" class="flex items-center gap-1">
+            ${sortParam !== '' && html`<input type="hidden" name="sort" value="${sortParam}">`}
+            <input type="search" name="q" value="${search}" placeholder="Cerca per artista, titolo, gruppo o strumento"
+                   aria-label="Cerca per artista originale, titolo, il mio gruppo o strumento"
+                   class="w-128 rounded-md border border-gray-300 bg-white dark:border-gray-600 px-3 py-2 text-sm text-gray-900 scheme-light">
+            <button type="submit" title="Cerca" aria-label="Cerca"
+                    class="cursor-pointer ${iconLink}">
+                ${icon('magnifying-glass')}
+            </button>
+            ${search !== '' && html`
+                <a href="${indexUrl({ sort: sortParam })}"
+                   title="Annulla ricerca" aria-label="Annulla ricerca"
+                   class="${iconLink}">
+                    ${icon('x-mark')}
+                </a>`}
+
+            <span class="mx-1 h-6 w-px bg-gray-300 dark:bg-gray-600" aria-hidden="true"></span>
+            <a href="/backup" title="Scarica backup completo della libreria: brani .docx + database"
+               aria-label="Scarica backup completo della libreria: brani .docx + database"
+               class="${iconLink}">
+                ${icon('archive-box')}
+            </a>
+        </form>
+    </div>
+
+    ${body}`;
+}
+
+/*
+| Anteprima di un brano. Il foglio, come nel Word: pagine A4 (21 × 29,7 cm) con margini di 2 cm,
+| disegnate da resources/js/tab-pages.js (data-paginate) dietro al testo. toHtml() fa l'escaping di
+| tutto il testo, quindi il risultato si inserisce così com'è.
+| data-escape-to: il tasto Esc porta alla Libreria (resources/js/app.js).
+*/
+export function showPage(song) {
+    return html`
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4" data-escape-to="/songs">
+        <div>
+            <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">${song.title}</h1>
+            <p class="text-lg italic text-gray-600 dark:text-gray-300">${song.artist}</p>
+            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                Strumento: ${instrumentLabel(song.instrument)}
+                ${song.band && html`– Il mio gruppo: ${song.band}`}
+            </p>
+        </div>
+
+        <div class="flex items-center gap-1">
+            <a href="/songs" title="Torna all'elenco" aria-label="Torna all'elenco" class="${iconLink}">
+                ${icon('arrow-left')}
+            </a>
+            <a href="/songs/${song.id}/edit" title="Modifica" aria-label="Modifica" class="${iconLink}">
+                ${icon('pencil')}
+            </a>
+            <a href="/songs/${song.id}/docx" title="Scarica .docx" aria-label="Scarica .docx"
+               class="rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
+                ${icon('download')}
+            </a>
+            ${deleteButton(song)}
+        </div>
+    </div>
+
+    <div class="overflow-x-auto rounded-md bg-gray-200 p-6 dark:bg-gray-800 sm:p-10">
+        <div class="tab-paper" data-paginate>
+            <div class="tab-paper-pages" aria-hidden="true"></div>
+            <div class="tab-sheet">${raw(toHtml(song.tab))}</div>
+        </div>
+    </div>
+
+    ${vite('resources/js/tab-pages.js')}`;
+}
+
+// Pagina "non trovata" (brano inesistente o indirizzo sbagliato) e pagina di errore.
+export function messagePage(title, text) {
+    return html`
+    <div class="py-16 text-center">
+        <h1 class="mb-2 text-2xl font-semibold text-gray-900 dark:text-white">${title}</h1>
+        <p class="mb-6 text-gray-600 dark:text-gray-300">${text}</p>
+        <a href="/songs" class="rounded-md bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400">Torna alla Libreria</a>
+    </div>`;
+}

@@ -12,11 +12,11 @@ L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o 
 3. Tasto destro sullo ZIP → **Estrai tutto**, nella cartella in cui vuoi tenere l'app.
    Meglio una cartella **fuori da OneDrive**, per esempio `C:\TabManager`: se la Scrivania o i Documenti sono sincronizzati con OneDrive, evita di estrarla lì.
 4. Nella cartella estratta, doppio clic su **`Installa Tab Manager.cmd`**.
-   Una finestra mostra i passi; ci vogliono alcuni minuti. L'installazione:
-   - installa **PHP** e **Composer** (con [php.new](https://php.new)) e **Node.js** (con `winget`), se mancano: per Node.js Windows chiede una conferma;
-   - scarica le librerie, compila l'interfaccia e prepara il database con tre brani di prova;
+   Una finestra mostra i passi; ci vogliono pochi minuti. L'installazione:
+   - installa **Node.js** (con `winget`), se manca o è troppo vecchio: Windows chiede una conferma;
+   - scarica le librerie, compila l'interfaccia e prepara l'archivio dei brani con tre brani di prova;
    - crea il collegamento **Tab Manager** sul desktop e nella cartella dell'app, e apre l'app.
-5. Da qui in poi si usa solo il collegamento **Tab Manager**: si apre in una finestra dedicata. Mentre parte compare per qualche secondo la finestrella **"Tab Manager"**, che mostra il passaggio in corso (avvio del server, apertura della finestra): basta un clic, cliccare di nuovo non serve.
+5. Da qui in poi si usa solo il collegamento **Tab Manager**: si apre in una finestra dedicata, davanti alle altre. Mentre parte compare per un attimo la finestrella **"Tab Manager"**, che mostra il passaggio in corso (avvio del server, apertura della finestra): basta un clic, cliccare di nuovo non serve.
 
 ## I tuoi brani: dove sono e come non perderli
 
@@ -46,11 +46,12 @@ Conserva lo ZIP su una chiavetta, nel cloud o mandalo per email a te stesso.
 ## Aggiornamento
 
 Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in alto a destra, prima del pulsante +, compare l'icona con le **frecce che girano** e un pallino giallo (**Aggiornamento disponibile**). Tab Manager controlla appena si apre la finestra, mentre lo stai già usando, e poi ogni 3 minuti. Puoi anche cercare a mano in qualsiasi momento: ingranaggio → **Cerca aggiornamenti**. In entrambi i casi Tab Manager cerca la versione più nuova:
-- se c'è, chiede se vuoi scaricarla. Con **Sì** l'app si chiude e compare la finestrella "Aggiornamento di Tab Manager in corso", che mostra il passaggio in corso. Dopo qualche minuto Tab Manager si riapre da solo, con una finestra che dice a quale versione è arrivato e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito;
+- se c'è, chiede se vuoi scaricarla. Con **Sì** l'app si chiude e compare la finestrella "Aggiornamento di Tab Manager in corso", che mostra il passaggio in corso. Dopo un paio di minuti Tab Manager si riapre da solo, con una finestra che dice a quale versione è arrivato e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito;
 - se non c'è, te lo dice. Con **No** o **OK** torni all'app.
 
 Altre cose da sapere:
 - I brani non vengono toccati: prima di aggiornare ne fa comunque una copia in `Documenti\Tab Manager\Backup`.
+- Se sul computer sono rimasti file di versioni precedenti di Tab Manager che non servono più (compresi i programmi che le versioni precedenti avevano installato solo per sé), l'aggiornamento li toglie da solo.
 - Senza Internet la ricerca non riesce: te lo dice e puoi riprovare più tardi.
 - Se l'aggiornamento non riesce, rimette la versione di prima e mostra un messaggio con l'errore. I dettagli sono nel file `%LOCALAPPDATA%\TabManager\aggiornamento.log`.
 
@@ -63,13 +64,12 @@ Per aggiornare a mano: scarica il nuovo ZIP, sbloccalo, estrailo al posto della 
 2. **I brani non vengono mai cancellati**: restano in `Documenti\Tab Manager`, con le copie di sicurezza. Se reinstalli, li ritrovi com'erano. Se vuoi davvero eliminarli, cancella tu quella cartella.
 3. Alla fine la finestra scrive dov'è la cartella dell'app: chiudi la finestra nera e **cancella la cartella** da Esplora file.
 
-PHP, Composer e Node.js restano installati, perché possono servire ad altri programmi. Se vuoi toglierli:
-- **PHP e Composer**: cancella la cartella `%USERPROFILE%\.config\herd-lite` (incolla il percorso nella barra di Esplora file), poi menu Start → **Modifica le variabili d'ambiente relative al tuo account** → **Path** → Modifica → togli la riga che finisce con `\.config\herd-lite\bin`;
-- **Node.js**: Impostazioni → App → App installate → **Node.js** → Disinstalla.
+Node.js resta installato, perché può servire ad altri programmi. Se vuoi toglierlo: Impostazioni → App → App installate → **Node.js** → Disinstalla.
 
 ## Se qualcosa non va
 
 - **Non si apre niente cliccando `Installa Tab Manager.cmd`, oppure Windows dice che è stato bloccato**: lo ZIP non era stato sbloccato. Cancella la cartella estratta e ripeti dal punto 2.
-- **L'installazione si ferma con "...bootstrap\cache directory must be present and writable"**: succede soprattutto se la cartella dell'app è dentro OneDrive (per esempio sulla Scrivania sincronizzata). Sposta la cartella fuori da OneDrive, per esempio in `C:\TabManager`, e rilancia `Installa Tab Manager.cmd`. I brani non si perdono: sono in `Documenti\Tab Manager`.
+- **L'installazione dà errori e la cartella dell'app è dentro OneDrive** (per esempio sulla Scrivania sincronizzata): sposta la cartella fuori da OneDrive, per esempio in `C:\TabManager`, e rilancia `Installa Tab Manager.cmd`. I brani non si perdono: sono in `Documenti\Tab Manager`.
 - **L'installazione si ferma con un errore**: la finestra resta aperta con il messaggio. Fai una foto e mandala a chi ti ha dato l'app.
 - **Il collegamento non apre la finestra**: rilancia `Installa Tab Manager.cmd`.
+- **Compare "Il server dell'app non si è avviato"**: i dettagli dell'errore sono nel file `storage\logs\tab-manager.log`, nella cartella dell'app. Chiudi tutte le finestre di Tab Manager e riprova; se succede ancora, rilancia `Installa Tab Manager.cmd`.

@@ -9,11 +9,11 @@
 |  2. copia la versione attuale dell'app in %LOCALAPPDATA%\TabManager\versione-precedente
 |     (senza node_modules), per rimetterla a posto se l'aggiornamento non riesce;
 |  3. mette i file nuovi al posto di quelli vecchi (robocopy /MIR: toglie anche i file che nella
-|     nuova versione non ci sono più). Non tocca ciò che è solo di questo computer: .env, vendor,
-|     node_modules, public\build, storage, bootstrap\cache, il collegamento e version.txt.
+|     nuova versione non ci sono più). Non tocca ciò che è solo di questo computer: .env,
+|     node_modules, public\build, storage, il collegamento e version.txt.
 |     L'archivio dei brani è in Documenti, fuori dalla cartella dell'app: non viene mai toccato;
-|  4. esegue setup.ps1 della nuova versione (librerie, interfaccia, copia di sicurezza del
-|     database e migrate), scrive la nuova versione in version.txt e le note della Release in
+|  4. esegue setup.ps1 della nuova versione (librerie, interfaccia, copia di sicurezza
+|     dell'archivio e migrazioni), scrive la nuova versione in version.txt e le note della Release in
 |     storage\app\private\update-notes.json (l'app le mostra una volta in una finestra) e apre l'app.
 | Gira senza finestra del terminale (tab-manager.ps1 lo avvia con conhost.exe --headless, come il
 | collegamento avvia l'app): si vede solo la finestrella "Aggiornamento di Tab Manager in corso"
@@ -114,7 +114,7 @@ function Exit-Lock {
     }
 }
 
-$localDirs = @('.git', 'vendor', 'node_modules', 'storage', 'public\build', 'bootstrap\cache')
+$localDirs = @('.git', 'node_modules', 'storage', 'public\build')
 $localFiles = @('.env', 'Tab Manager.lnk', 'hot', 'version.txt', 'database.sqlite*')
 $saved = $false
 
@@ -140,7 +140,7 @@ try {
     Expand-Archive -Path $zip -DestinationPath (Join-Path $work 'files')
     # Lo ZIP di GitHub contiene una sola cartella, per esempio "tab-manager-1.1".
     $source = Get-ChildItem (Join-Path $work 'files') -Directory | Select-Object -First 1 -ExpandProperty FullName
-    if (-not $source -or -not (Test-Path (Join-Path $source 'artisan'))) {
+    if (-not $source -or -not (Test-Path (Join-Path $source 'package.json')) -or -not (Test-Path (Join-Path $source 'server\server.js'))) {
         throw 'Lo ZIP scaricato non contiene Tab Manager.'
     }
 
@@ -157,9 +157,9 @@ try {
 
     # 4. Librerie, interfaccia e database, con lo setup.ps1 della nuova versione
     Show-Progress 'installazione della nuova versione (qualche minuto)'
-    # I messaggi di setup.ps1 (e di composer e npm) passano da Out-Host, così finiscono nel registro.
+    # I messaggi di setup.ps1 (e di npm) passano da Out-Host, così finiscono nel registro.
     # Con 2>&1 Windows PowerShell trasforma in errori le righe che i programmi scrivono su stderr
-    # (composer ci scrive anche i messaggi normali): qui non devono fermare lo script, conta solo
+    # (npm ci scrive anche i messaggi normali): qui non devono fermare lo script, conta solo
     # il codice di uscita.
     & {
         $ErrorActionPreference = 'Continue'
@@ -172,7 +172,7 @@ try {
     [System.IO.File]::WriteAllText($versionFile, $Tag)
 
     # 5. Note della Release (il testo scritto su GitHub), che l'app mostra una volta nella finestra
-    #    "Tab-Manager aggiornato alla versione ...!" (App\Services\UpdateNotes). Se non si riesce
+    #    "Tab-Manager aggiornato alla versione ...!" (server\update-notes.js). Se non si riesce
     #    a leggerle, la finestra compare lo stesso, con il solo titolo; se non si riesce a scrivere
     #    il file, l'aggiornamento resta valido e la finestra non compare.
     try {

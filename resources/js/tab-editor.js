@@ -87,7 +87,7 @@ const AutoLine = Extension.create({
 // sarebbe sempre alta come il testo predefinito (Lucida Console 12 pt), anche in mezzo a righe a 14 pt.
 // Come il segno di paragrafo di Word, ogni paragrafo può avere un suo font e una sua dimensione
 // (attributi fontFamily e fontSize del paragrafo), che contano solo quando il paragrafo è vuoto:
-// app.css li applica alle righe vuote, l'anteprima e il Word li leggono dal server (TabDocument).
+// app.css li applica alle righe vuote, l'anteprima e il Word li leggono dal server (server/tab-document.js).
 // Il formato di una riga vuota si decide così:
 // 1. scegliendo font o dimensione dalla barra con una selezione: anche le righe vuote selezionate
 //    (comando setEmptyLinesFormat, usato dalla barra insieme a setFontFamily e setFontSize);
@@ -946,7 +946,7 @@ if (element) {
 
         return {
             header: [fields.artist.value.trim(), fields.title.value.trim()].filter(Boolean).join(' - '),
-            // "Strumento: Basso - Nome del gruppo" (stessa regola di TabDocument::infoLine)
+            // "Strumento: Basso - Nome del gruppo" (stessa regola di infoLine in server/tab-document.js)
             info: [
                 fields.showInstrument.checked ? `Strumento: ${instrumentLabel}` : '',
                 fields.showBand.checked ? fields.band.value.trim() : '',
