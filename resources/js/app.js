@@ -32,6 +32,9 @@
 | Se è aperta la finestra di conferma dell'eliminazione, Esc chiude solo quella.
 | Nel form Esc non fa uscire (si perderebbero le modifiche): chiude solo le tavolozze (resources/js/tab-editor.js).
 |
+| Menu "Scarica / esporta": si apre e si chiude da solo (popover di HTML); qui si chiude dopo aver scelto
+| il formato.
+|
 | Stampa (pulsanti data-print, nella Libreria e nell'anteprima): carica la pagina di stampa del brano
 | in un riquadro invisibile e, quando è pronta, apre la finestra di stampa del browser per quella
 | pagina. Si resta sulla pagina in cui si è.
@@ -343,6 +346,13 @@ document.addEventListener('click', (event) => {
     }, { once: true });
     frame.src = button.dataset.print;
     document.body.append(frame);
+});
+
+// Menu "Scarica / esporta" (server/views/songs.js): scelto un formato, il download parte e il menu si chiude.
+document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-download-menu] a')) {
+        event.target.closest('[data-download-menu]').hidePopover();
+    }
 });
 
 // Ctrl+S (Cmd+S su Mac) non deve mai aprire la finestra "Salva con nome" del browser, in nessuna pagina.

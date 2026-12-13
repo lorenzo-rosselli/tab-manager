@@ -90,9 +90,15 @@ export async function generateDocx(song) {
 
 // Nome del file da scaricare: "Artista - Titolo.docx", senza i caratteri che Windows non accetta.
 export function docxFilename(song) {
+    return `${songFilename(song)}.docx`;
+}
+
+// Nome dei file del brano senza estensione ("Artista - Titolo"), ripulito dai caratteri non validi per
+// Windows e dagli spazi doppi; "tabulatura" se resta vuoto. Lo usano il file .docx e il file .pdf.
+export function songFilename(song) {
     const name = `${song.artist} - ${song.title}`
         .replace(/[\\/:*?"<>|]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
-    return `${name !== '' ? name : 'tabulatura'}.docx`;
+    return name !== '' ? name : 'tabulatura';
 }

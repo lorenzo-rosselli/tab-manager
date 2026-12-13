@@ -1,8 +1,8 @@
 # Tab Manager
 
-Tab Manager è una piccola applicazione per scrivere, archiviare, stampare ed esportare in file .docx tabulature per basso e chitarra e parti per voce.
+Tab Manager è una piccola applicazione per scrivere, archiviare, stampare ed esportare in file .pdf e .docx tabulature per basso e chitarra e parti per voce.
 
-L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o le incolla su un foglio che è già il documento .docx finale, e l'app le salva in un archivio, le stampa (pulsante con la stampante, nell'elenco e nell'anteprima del brano) e le esporta in un file .docx pronto da stampare o da modificare.
+L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o le incolla su un foglio che è già il documento .docx finale, e l'app le salva in un archivio, le stampa (pulsante con la stampante, nell'elenco e nell'anteprima del brano) e le esporta (pulsante con la freccia in giù: si sceglie .pdf, pronto da stampare o da condividere, oppure .docx, da modificare).
 
 ## Installazione (Windows 10/11)
 
