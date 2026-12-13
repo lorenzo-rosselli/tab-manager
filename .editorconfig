@@ -11,8 +11,10 @@ trim_trailing_whitespace = true
 [*.md]
 trim_trailing_whitespace = false
 
-[*.{yml,yaml}]
-indent_size = 2
+# Script di Windows: cmd.exe e Windows PowerShell 5.1 vogliono gli a capo CRLF (vedi .gitattributes),
+# e PowerShell 5.1 senza BOM legge male le lettere accentate.
+[*.{cmd,ps1}]
+end_of_line = crlf
 
-[{compose,docker-compose}.{yml,yaml}]
-indent_size = 4
+[*.ps1]
+charset = utf-8-bom
