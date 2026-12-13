@@ -1,18 +1,5 @@
-#!/usr/bin/env php
-<?php
+Tab Manager - file segnaposto (non va cancellato)
 
-use Illuminate\Foundation\Application;
-use Symfony\Component\Console\Input\ArgvInput;
-
-define('LARAVEL_START', microtime(true));
-
-// Register the Composer autoloader...
-require __DIR__.'/vendor/autoload.php';
-
-// Bootstrap Laravel and handle the command...
-/** @var Application $app */
-$app = require_once __DIR__.'/bootstrap/app.php';
-
-$status = $app->handleCommand(new ArgvInput);
-
-exit($status);
+Questo file non contiene codice e l'app non lo usa. Serve all'aggiornamento automatico delle
+installazioni più vecchie di Tab Manager: il loro windows\update.ps1 accetta lo ZIP di una nuova
+versione solo se contiene un file con questo nome.

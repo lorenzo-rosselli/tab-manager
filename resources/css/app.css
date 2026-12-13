@@ -3,8 +3,8 @@
 /* Tema scuro: le classi dark:... valgono quando <html> ha la classe "dark" (non secondo il sistema operativo). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+/* Le pagine sono scritte in server/views (JavaScript): Tailwind cerca lì le classi usate, oltre che nei sorgenti di resources. */
+@source '../../server';
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -39,6 +39,30 @@
    conoscono caret-shape mostrano il cursore normale. */
 .tab-sheet .ProseMirror.is-overwrite {
     caret-shape: block;
+}
+
+/* Selezione a colonna (resources/js/column-select.js). Con il pulsante acceso il puntatore è una
+   croce; il blocco selezionato è azzurro come la selezione del browser, anche oltre la fine delle
+   righe corte (.tab-column-virtual); con un blocco largo zero si vede un cursore per riga. */
+.tab-sheet .ProseMirror.is-column-mode {
+    cursor: crosshair;
+}
+
+.tab-sheet .tab-column-selected,
+.tab-sheet .tab-column-virtual {
+    background-color: #b4d5fe;
+}
+
+/* I cursori: uno spazio largo zero con il bordo a sinistra (vedi widget() in column-select.js:
+   sono testo nel font della riga, quindi non cambiano l'altezza delle righe). */
+.tab-sheet .tab-column-caret {
+    border-left: 1px solid #111827;
+    margin-right: -1px;
+    animation: tab-column-blink 1s steps(1) infinite; /* tutti insieme: syncBlink() in column-select.js */
+}
+
+@keyframes tab-column-blink {
+    50% { border-left-color: transparent; }
 }
 
 /*

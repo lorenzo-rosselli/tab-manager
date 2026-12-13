@@ -33,6 +33,9 @@
 |   La scelta resta salvata nel browser (localStorage).
 | - Righe vuote: hanno anche loro un font e una dimensione (come il segno di paragrafo di Word), così
 |   cambiando la dimensione di più righe cambia anche l'altezza di quelle vuote (estensione EmptyLineFont).
+| - Selezione a colonna (Alt + trascinamento, trascinamento con la rotella o pulsante nella barra):
+|   seleziona un rettangolo di caratteri su più righe, per scrivere, cancellare, copiare, incollare e
+|   formattare a colonna (vedi resources/js/column-select.js).
 | - Tasto Tab: nel foglio non passa al campo successivo ma sposta il testo in orizzontale fino alla
 |   colonna successiva multipla di 4, aggiungendo spazi (con la sovrascrittura accesa sposta solo il
 |   cursore). Maiuscolo+Tab fa come sempre: esce dal foglio verso il campo precedente.
@@ -48,6 +51,7 @@ import { TextStyleKit } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import { MARGIN, drawPages, paginate, paperHeight, spacer } from './tab-pages.js';
+import { ColumnSelect } from './column-select.js';
 
 const DEFAULT_FONT = 'Lucida Console';
 const DEFAULT_SIZE = 12;
@@ -87,7 +91,7 @@ const AutoLine = Extension.create({
 // sarebbe sempre alta come il testo predefinito (Lucida Console 12 pt), anche in mezzo a righe a 14 pt.
 // Come il segno di paragrafo di Word, ogni paragrafo può avere un suo font e una sua dimensione
 // (attributi fontFamily e fontSize del paragrafo), che contano solo quando il paragrafo è vuoto:
-// app.css li applica alle righe vuote, l'anteprima e il Word li leggono dal server (TabDocument).
+// app.css li applica alle righe vuote, l'anteprima e il Word li leggono dal server (server/tab-document.js).
 // Il formato di una riga vuota si decide così:
 // 1. scegliendo font o dimensione dalla barra con una selezione: anche le righe vuote selezionate
 //    (comando setEmptyLinesFormat, usato dalla barra insieme a setFontFamily e setFontSize);
@@ -728,6 +732,7 @@ if (element) {
             AutoLine,
             PageBreak,
             Overwrite,
+            ColumnSelect,
             TabKey,
             EmptyLineFont,
             Pagination,
@@ -826,7 +831,7 @@ if (element) {
             if (command === 'align') {
                 chain.setTextAlign(value).run();
             } else {
-                chain[command]().run(); // toggleBold, toggleItalic, toggleUnderline, setPageBreak
+                chain[command]().run(); // toggleBold, toggleItalic, toggleUnderline, setPageBreak, toggleOverwrite, toggleColumnMode
             }
         });
     });
@@ -848,7 +853,9 @@ if (element) {
                 ? (editor.getAttributes('paragraph').textAlign || 'left') === value
                 : command === 'toggleOverwrite'
                     ? editor.storage.overwrite.enabled
-                    : editor.isActive(button.dataset.mark);
+                    : command === 'toggleColumnMode'
+                        ? editor.storage.columnSelect.mode
+                        : editor.isActive(button.dataset.mark);
 
             button.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
@@ -946,7 +953,7 @@ if (element) {
 
         return {
             header: [fields.artist.value.trim(), fields.title.value.trim()].filter(Boolean).join(' - '),
-            // "Strumento: Basso - Nome del gruppo" (stessa regola di TabDocument::infoLine)
+            // "Strumento: Basso - Nome del gruppo", oppure solo una delle due parti
             info: [
                 fields.showInstrument.checked ? `Strumento: ${instrumentLabel}` : '',
                 fields.showBand.checked ? fields.band.value.trim() : '',

@@ -7,7 +7,7 @@
 |--------------------------------------------------------------------------
 | Cambia subito il tema mettendo o togliendo la classe "dark" su <html> (senza ricaricare la pagina,
 | così nel form non si perde quello che si sta scrivendo) e salva la scelta nel cookie "theme":
-| alla pagina successiva è il server (layouts/app.blade.php) a scrivere già la classe giusta.
+| alla pagina successiva è il server (server/views/layout.js) a scrivere già la classe giusta.
 | Subito dopo chiede al server di ricopiare il cookie nel file letto dalla finestrella di avvio di
 | Windows (GET /theme/sync), così anche quella ha il tema scelto.
 |
@@ -19,12 +19,12 @@
 | si aggiorna in background (GET /updates/refresh) quando l'elenco salvato ha più di 3 minuti (anche
 | appena aperta la finestra: all'avvio non si cerca), e poi ogni 3 minuti finché la pagina resta aperta. Un errore non cambia niente.
 |
-| Cerca aggiornamenti (l'icona "Aggiornamento disponibile" o la voce del menu Opzioni): apre la finestra layouts/_update-check.blade.php, chiede al server se su
+| Cerca aggiornamenti (l'icona "Aggiornamento disponibile" o la voce del menu Opzioni): apre la finestra della ricerca (server/views/updates.js), chiede al server se su
 | GitHub c'è una Release più nuova (GET /updates/check) e mostra l'esito. Con "Sì" chiede al server
 | di avviare l'aggiornamento (POST /updates/install): il server lascia la richiesta a
 | windows\tab-manager.ps1, che chiude questa finestra dell'app e avvia l'aggiornamento.
 |
-| Info aggiornamenti: apre la finestra layouts/_release-notes.blade.php e solo allora chiede al
+| Info aggiornamenti: apre la sua finestra (server/views/updates.js) e solo allora chiede al
 | server tutte le Release con le note (GET /updates/notes); le scrive dalla più recente, separate
 | da una linea orizzontale. Dopo la prima volta l'elenco resta in memoria finché la pagina è aperta.
 |
@@ -33,7 +33,7 @@
 | Nel form Esc non fa uscire (si perderebbero le modifiche): chiude solo le tavolozze (resources/js/tab-editor.js).
 |
 | Finestra "Tab-Manager aggiornato...": la pagina la contiene solo dopo un aggiornamento automatico
-| (layouts/_update-notes.blade.php) e qui si apre da sola. I link delle note si aprono in un'altra
+| (server/views/updates.js) e qui si apre da sola. I link delle note si aprono in un'altra
 | finestra, così quella dell'app resta su Tab Manager.
 */
 
@@ -126,13 +126,12 @@ if (updateButton) {
     }
 }
 
-// Finestra della ricerca degli aggiornamenti (layouts/_update-check.blade.php), aperta dal pulsante
+// Finestra della ricerca degli aggiornamenti (server/views/updates.js), aperta dal pulsante
 // "Aggiornamento disponibile" o dalla voce "Cerca aggiornamenti" del menu Opzioni (data-check-updates).
 const updateDialog = document.getElementById('update-dialog');
 const checkButtons = document.querySelectorAll('[data-check-updates]');
 
 if (updateDialog && checkButtons.length) {
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
     const busy = ['searching', 'starting']; // stati in cui la finestra non si può chiudere
     let state = null;
     let notStarted = null;
@@ -204,7 +203,7 @@ if (updateDialog && checkButtons.length) {
         try {
             const response = await fetch(updateDialog.dataset.installUrl, {
                 method: 'POST',
-                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+                headers: { Accept: 'application/json' },
             });
             if (!response.ok) {
                 throw new Error(response.statusText);
@@ -219,7 +218,7 @@ if (updateDialog && checkButtons.length) {
     });
 }
 
-// Finestra "Info aggiornamenti" (layouts/_release-notes.blade.php).
+// Finestra "Info aggiornamenti" (server/views/updates.js).
 const notesDialog = document.getElementById('release-notes-dialog');
 const notesButton = document.getElementById('release-notes');
 

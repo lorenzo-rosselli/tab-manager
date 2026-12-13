@@ -2,8 +2,8 @@
 |--------------------------------------------------------------------------
 | Tab Manager – avvio come finestra dedicata (lo lancia il collegamento sul desktop)
 |--------------------------------------------------------------------------
-| 1. Avvia di nascosto il server web integrato di PHP sulla porta 8765, se non è già acceso
-|    (la porta è diversa da quella di "php artisan serve", così sviluppo e app non si scontrano).
+| 1. Avvia di nascosto il server dell'app (Node.js, server\server.js) sulla porta 8765, se non è già
+|    acceso (la porta è diversa dalla 8000 di "npm run dev", così sviluppo e app non si scontrano).
 | 2. Apre l'app in una finestra di Microsoft Edge in "modalità app": niente barra degli indirizzi,
 |    schede o menu; titolo e icona sono quelli di Tab Manager. Edge usa un profilo tutto suo
 |    (cartella %LOCALAPPDATA%\TabManager\Edge), separato dal browser di tutti i giorni.
@@ -14,9 +14,8 @@
 | aperta, controlla quel file ogni due secondi; quando lo trova chiude la finestra, spegne il server
 | e avvia l'aggiornamento (update.ps1), che alla fine riapre l'app.
 |
-| Quale PHP: se nel computer c'è WSL (Ubuntu) con PHP 8.4 o più recente, usa sempre quello.
-| Smart App Control controlla solo i programmi di Windows, non quelli Linux di WSL, quindi così
-| l'app si apre anche se Windows blocca il php.exe. Senza WSL usa il PHP di php.new.
+| Node.js: quello installato sul computer (node.exe nel PATH, oppure nella sua cartella predefinita
+| C:\Program Files\nodejs). È un programma firmato: Smart App Control non lo blocca.
 |
 | Un solo avvio alla volta: un "lucchetto" di Windows (mutex) fa sì che cliccare più volte il
 | collegamento mentre l'app si sta avviando non apra altre finestre. Mentre si avvia compare subito
@@ -40,11 +39,9 @@ $root = Split-Path -Parent $PSScriptRoot   # cartella del progetto (questo file 
 $port = 8765
 $url = "http://127.0.0.1:$port"
 $edgeProfile = Join-Path $env:LOCALAPPDATA 'TabManager\Edge'
-$wsl = Join-Path $env:WINDIR 'System32\wsl.exe'
-$updateRequest = Join-Path $root 'storage\app\private\update-request.txt'   # lo scrive App\Services\UpdateChecker
+$updateRequest = Join-Path $root 'storage\app\private\update-request.txt'   # lo scrive server\update-checker.js
+$serverLog = Join-Path $root 'storage\logs\tab-manager.log'                   # errori del server
 $server = $null
-$useWsl = $false
-$wslDatabase = $null
 $splash = $null
 $locked = $false
 
@@ -68,8 +65,7 @@ function Show-Error([string] $message) {
 }
 
 # Vero se qualcosa risponde su host:porta. Si aspetta al massimo 250 ms: su una porta chiusa Windows
-# riprova la connessione per circa 2 secondi prima di arrendersi, mentre un server acceso (anche quello
-# in WSL) risponde subito.
+# riprova la connessione per circa 2 secondi prima di arrendersi, mentre un server acceso risponde subito.
 function Test-Port([string] $hostName, [int] $number, [int] $timeoutMs = 250) {
     $client = New-Object System.Net.Sockets.TcpClient
     try {
@@ -159,46 +155,16 @@ function Test-Window {
     return [bool]($processes | Where-Object { $_.CommandLine -like "*$edgeProfile*" })
 }
 
-# Vero se WSL c'è e il suo PHP è almeno 8.4.1 (la versione minima delle librerie in composer.lock).
-function Test-WslPhp {
-    if (-not (Test-Path $wsl)) {
-        return $false
+# Node.js: quello nel PATH, altrimenti quello della cartella predefinita dell'installazione. Null se manca.
+function Get-Node {
+    $node = Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+    if (-not $node) {
+        $node = Join-Path $env:ProgramFiles 'nodejs\node.exe'
     }
-    $ErrorActionPreference = 'Continue'   # un messaggio di errore di wsl.exe non deve fermare lo script
-    try {
-        & $wsl --exec php -r 'exit(PHP_VERSION_ID >= 80401 ? 0 : 1);' 2>$null | Out-Null
-        return $LASTEXITCODE -eq 0
-    } catch {
-        return $false
+    if (Test-Path $node) {
+        return $node
     }
-}
-
-# Un percorso di Windows visto da WSL: C:\Users\... → /mnt/c/Users/...
-function ConvertTo-WslPath([string] $path) {
-    $full = [System.IO.Path]::GetFullPath($path)
-    if ($full -notmatch '^([A-Za-z]):\\(.*)$') {
-        throw "WSL non può raggiungere questo percorso:`n$path"
-    }
-    return '/mnt/' + $Matches[1].ToLower() + '/' + ($Matches[2] -replace '\\', '/')
-}
-
-# Argomenti di wsl.exe per eseguire "php ..." nella cartella $dir, con le variabili d'ambiente
-# dell'app (una variabile d'ambiente vince sul .env): la sessione in un file (vedi sotto) e
-# l'archivio dei brani, che nel .env ha un percorso di Windows, già tradotto per Linux.
-function Get-WslArgs([string] $dir, [string[]] $phpArgs) {
-    # PHP_CLI_SERVER_WORKERS=2: il server integrato risponde con due processi invece di uno, così una
-    # richiesta lenta (per esempio il controllo degli aggiornamenti senza Internet) non blocca le pagine.
-    # Funziona solo su Linux: con il PHP di Windows il server resta a un processo.
-    $list = @('--cd', $dir, '--exec', 'env', 'SESSION_DRIVER=file', 'PHP_CLI_SERVER_WORKERS=2')
-    if ($wslDatabase) {
-        $list += "DB_DATABASE=$wslDatabase"
-    }
-    return $list + @('php') + $phpArgs
-}
-
-# Gli argomenti in una sola riga di comando, tra virgolette quelli con spazi (per Start-Process).
-function Join-Args([string[]] $list) {
-    return ($list | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
+    return $null
 }
 
 # Prende il lucchetto senza aspettare: vero se ci si riesce. Se chi lo teneva si è chiuso senza
@@ -308,32 +274,8 @@ function Stop-Server {
     if (-not $server) {
         return
     }
-    if ($useWsl) {
-        # Chiudere wsl.exe non basta sempre a spegnere il PHP dentro Linux.
-        $ErrorActionPreference = 'Continue'
-        & $wsl --exec pkill -f "php .*-S 127.0.0.1:$port" 2>$null | Out-Null
-    }
     Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
 }
-
-# Sessione di Laravel in un file (storage\framework\sessions) invece che nel database: Laravel
-# la salva a ogni pagina, e una scrittura su SQLite (archivio in Documenti) è molto più lenta,
-# soprattutto con il PHP di WSL. Vale per l'app aperta dal collegamento, non tocca il .env.
-# (Non nel cookie: dopo un errore di validazione la sessione contiene tutto il foglio, troppo
-# grande per un cookie.) I programmi avviati da qui ereditano la variabile.
-$env:SESSION_DRIVER = 'file'
-
-# Opzioni di PHP per il server dell'app:
-# - OPcache tiene in memoria il codice già letto e, con validate_timestamps=0, non ricontrolla più
-#   i file sul disco: ogni file si legge una volta sola finché l'app resta aperta (con il PHP di
-#   WSL leggere i file di Windows è lento). Dopo una modifica al codice basta riaprire l'app;
-# - realpath_cache: PHP ricorda più a lungo dove si trovano i file, con meno controlli sul disco.
-$phpOptions = @(
-    '-d', 'opcache.enable_cli=1',
-    '-d', 'opcache.validate_timestamps=0',
-    '-d', 'realpath_cache_size=4096K',
-    '-d', 'realpath_cache_ttl=3600'
-)
 
 # Se l'app è appena stata chiusa e il server si sta spegnendo, prima si aspetta che sia spento.
 Wait-Stop
@@ -353,28 +295,9 @@ try {
         $splash = Start-Splash 'Tab Manager'
     }
 
-    $routerArgs = @('-S', "127.0.0.1:$port", '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')
-
-    if (Test-WslPhp) {
-        $useWsl = $true
-        $envFile = Join-Path $root '.env'
-        if (Test-Path $envFile) {
-            $line = Get-Content $envFile -Encoding UTF8 | Where-Object { $_ -match '^\s*DB_DATABASE\s*=' } | Select-Object -First 1
-            $database = if ($line) { ($line -replace '^\s*DB_DATABASE\s*=\s*', '').Trim().Trim('"', "'") } else { '' }
-            if ($database -match '^[A-Za-z]:') {
-                $wslDatabase = ConvertTo-WslPath $database
-            }
-        }
-    } else {
-        # PHP di Windows: quello installato da php.new (Herd Lite), anche se sul computer c'è un altro
-        # PHP; solo se manca, quello nel PATH. Così altre versioni di PHP non vanno in conflitto.
-        $php = Join-Path $env:USERPROFILE '.config\herd-lite\bin\php.exe'
-        if (-not (Test-Path $php)) {
-            $php = Get-Command php -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
-        }
-        if (-not $php -or -not (Test-Path $php)) {
-            throw "PHP non trovato.`nInstallalo con php.new oppure aggiungilo al PATH."
-        }
+    $node = Get-Node
+    if (-not $node) {
+        throw "Node.js non trovato.`nRilancia ""Installa Tab Manager.cmd"", che lo installa."
     }
 
     $edge = @(
@@ -398,27 +321,24 @@ try {
         throw "Mancano i file dell'interfaccia.`nApri il terminale nella cartella del progetto ed esegui:`nnpm run build"
     }
 
-    # Server web integrato di PHP, come fa "php artisan serve": cartella public e router di Laravel.
+    # Server dell'app (Node.js), di nascosto, dalla cartella dell'app. --disable-warning nasconde
+    # l'avviso di Node sul modulo SQLite ancora "sperimentale" (funziona, ma Node lo segnala).
     if (-not $running) {
         Set-Splash 'Tab Manager' 'Avvio del server'
         # Una richiesta di aggiornamento rimasta da una chiusura non regolare non vale più.
         Remove-Item $updateRequest -Force -ErrorAction SilentlyContinue
-        if ($useWsl) {
-            # WSL inoltra a Windows le porte aperte su 127.0.0.1.
-            $wslArgs = Get-WslArgs (Join-Path $root 'public') ($phpOptions + $routerArgs)
-            $server = Start-Process -FilePath $wsl -WindowStyle Hidden -PassThru -ArgumentList (Join-Args $wslArgs)
-        } else {
-            $server = Start-Process -FilePath $php -WindowStyle Hidden -PassThru `
-                -WorkingDirectory (Join-Path $root 'public') -ArgumentList ($phpOptions + $routerArgs)
-        }
+        $server = Start-Process -FilePath $node -WindowStyle Hidden -PassThru -WorkingDirectory $root `
+            -ArgumentList @('--disable-warning=ExperimentalWarning', 'server\server.js', '--port', "$port")
 
-        # Fino a 30 secondi: la prima volta WSL impiega qualche secondo ad accendersi.
+        # Di solito il server risponde in meno di un secondo; si aspetta al massimo 30 secondi (per
+        # esempio la prima volta dopo l'accensione del PC, mentre l'antivirus controlla i file).
+        # Se il server si chiude da solo (porta occupata, errore), si smette subito di aspettare.
         $wait = [System.Diagnostics.Stopwatch]::StartNew()
-        while (-not ($ready = Test-Port '127.0.0.1' $port) -and $wait.Elapsed.TotalSeconds -lt 30) {
+        while (-not ($ready = Test-Port '127.0.0.1' $port) -and -not $server.HasExited -and $wait.Elapsed.TotalSeconds -lt 30) {
             Start-Sleep -Milliseconds 100
         }
         if (-not $ready) {
-            throw "Il server dell'app non si è avviato (porta $port)."
+            throw "Il server dell'app non si è avviato (porta $port).`nI dettagli dell'errore sono nel file:`n$serverLog"
         }
     }
 
@@ -439,7 +359,15 @@ try {
         "--window-position=$left,$top",
         '--no-first-run',
         '--no-default-browser-check',
-        '--hide-crash-restore-bubble'   # niente "Ripristina pagine" dopo la chiusura per l'aggiornamento
+        '--hide-crash-restore-bubble',   # niente "Ripristina pagine" dopo la chiusura per l'aggiornamento
+        # Il profilo dell'app non entra nell'account Microsoft di Windows (msImplicitSignin: niente
+        # avviso "È in corso la sincronizzazione..." al primo avvio, né preferiti, password o
+        # estensioni dell'utente nella finestra dell'app) e, chiudendo la finestra, Edge non riparte
+        # in background con il profilo di tutti i giorni (msEdgeStartupBoost). Sono nomi interni di
+        # Edge, non documentati: Edge legge un solo --disable-features, quindi stanno insieme.
+        # --disable-sync spegne la sincronizzazione anche nei profili già collegati a un account.
+        '--disable-features=msImplicitSignin,msEdgeStartupBoost',
+        '--disable-sync'
     )
 
     # La finestrella resta finché la prima pagina non è caricata, cioè finché la finestra di Edge
