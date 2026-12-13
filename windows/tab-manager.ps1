@@ -81,10 +81,11 @@ function Test-Port([string] $hostName, [int] $number, [int] $timeoutMs = 250) {
     }
 }
 
-# Vero se la finestra di Edge dell'app mostra già una pagina di Tab Manager (il titolo inizia con
-# "Tab-Manager", vedi App\Services\AppVersion). Di solito la finestra è del processo appena avviato;
-# se Edge l'ha passata a un altro processo con lo stesso profilo, si cercano anche quelli.
-function Test-AppPage($process) {
+# La finestra di Edge dell'app, se mostra già una pagina di Tab Manager (il titolo inizia con
+# "Tab-Manager", vedi App\Services\AppVersion); altrimenti [IntPtr]::Zero. Di solito la finestra è del
+# processo appena avviato; se Edge l'ha passata a un altro processo con lo stesso profilo, si cercano
+# anche quelli.
+function Get-AppWindow($process) {
     $ids = @()
     if ($process -and -not $process.HasExited) {
         $ids += $process.Id
@@ -95,10 +96,61 @@ function Test-AppPage($process) {
     foreach ($id in ($ids | Select-Object -Unique)) {
         $window = Get-Process -Id $id -ErrorAction SilentlyContinue
         if ($window -and $window.MainWindowTitle -like 'Tab-Manager*') {
-            return $true
+            return $window.MainWindowHandle
         }
     }
-    return $false
+    return [IntPtr]::Zero
+}
+
+# Funzioni di Windows per portare in primo piano la finestra dell'app (vedi Show-AppWindow).
+# Add-Type compila un po' di C#: si chiama mentre Edge carica la pagina, così non si aspetta.
+function Initialize-WindowApi {
+    if ('TabManager.Window' -as [type]) {
+        return $true
+    }
+    try {
+        Add-Type -Namespace TabManager -Name Window -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+'@
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+# Porta la finestra dell'app davanti alle altre e le dà il focus. Windows non lascia passare in primo
+# piano la finestra di un programma avviato da uno script senza finestra (Edge resterebbe sotto le
+# altre): si chiama mentre la finestrella, che è di questo script, è ancora aperta.
+# 1. se è ridotta a icona la ripristina;
+# 2. la mette sopra tutte (HWND_TOPMOST) e subito dopo la toglie da "sempre in primo piano"
+#    (HWND_NOTOPMOST): resta davanti alle altre, ma si comporta come una finestra normale;
+# 3. le dà il focus (SetForegroundWindow). Se Windows lo rifiuta, si simula la pressione del tasto
+#    Alt, che sblocca il cambio di finestra, e si riprova.
+# Se qualcosa non riesce, l'app si apre lo stesso.
+function Show-AppWindow([IntPtr] $handle) {
+    if ($handle -eq [IntPtr]::Zero -or -not (Initialize-WindowApi)) {
+        return
+    }
+    try {
+        if ([TabManager.Window]::IsIconic($handle)) {
+            [void] [TabManager.Window]::ShowWindow($handle, 9)   # SW_RESTORE
+        }
+        $flags = 0x0001 -bor 0x0002 -bor 0x0040                  # SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        [void] [TabManager.Window]::SetWindowPos($handle, [IntPtr](-1), 0, 0, 0, 0, $flags)   # HWND_TOPMOST
+        [void] [TabManager.Window]::SetWindowPos($handle, [IntPtr](-2), 0, 0, 0, 0, $flags)   # HWND_NOTOPMOST
+        [void] [TabManager.Window]::SetForegroundWindow($handle)
+        if ([TabManager.Window]::GetForegroundWindow() -ne $handle) {
+            [TabManager.Window]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)   # Alt premuto…
+            [TabManager.Window]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)   # …e rilasciato
+            [void] [TabManager.Window]::SetForegroundWindow($handle)
+        }
+    } catch {
+    }
 }
 
 # Vero se è ancora aperta almeno una finestra/processo di Edge con il profilo di Tab Manager.
@@ -393,14 +445,18 @@ try {
     # La finestrella resta finché la prima pagina non è caricata, cioè finché la finestra di Edge
     # dell'app non ha il titolo della pagina ("Tab-Manager …"; al massimo 20 secondi), più un attimo
     # perché Edge la disegni. Si guardano solo i processi di Edge con il profilo dell'app, così una
-    # scheda con lo stesso titolo nel browser di tutti i giorni (sviluppo) non conta.
+    # scheda con lo stesso titolo nel browser di tutti i giorni (sviluppo) non conta. Poi, con la
+    # finestrella ancora aperta, la finestra dell'app passa in primo piano (Show-AppWindow).
     # Poi l'avvio è finito: si libera il lucchetto (un altro clic aprirà un'altra finestra).
-    if ($splash) {
+    if (-not $running) {
+        [void] (Initialize-WindowApi)
+        $appWindow = [IntPtr]::Zero
         $wait = [System.Diagnostics.Stopwatch]::StartNew()
-        while ($wait.Elapsed.TotalSeconds -lt 20 -and -not (Test-AppPage $edgeProcess)) {
+        while ($wait.Elapsed.TotalSeconds -lt 20 -and ($appWindow = Get-AppWindow $edgeProcess) -eq [IntPtr]::Zero) {
             Start-Sleep -Milliseconds 150
         }
         Start-Sleep -Milliseconds 300
+        Show-AppWindow $appWindow
     }
     Stop-Splash
     Exit-Lock
