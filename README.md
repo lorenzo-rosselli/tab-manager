@@ -14,8 +14,10 @@ L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o 
 4. Nella cartella estratta, doppio clic su **`Installa Tab Manager.cmd`**.
    Una finestra mostra i passi; ci vogliono pochi minuti. L'installazione:
    - installa **Node.js** (con `winget`), se manca o è troppo vecchio: Windows chiede una conferma;
-   - scarica le librerie, compila l'interfaccia e prepara l'archivio dei brani con tre brani di prova;
+   - scarica le librerie, compila l'interfaccia e prepara l'archivio dei brani (vuoto, la prima volta);
    - crea il collegamento **Tab Manager** sul desktop e nella cartella dell'app, e apre l'app.
+
+   Se tutto va bene la finestra si chiude da sola; se qualcosa non va resta aperta con il messaggio di errore.
 5. Da qui in poi si usa solo il collegamento **Tab Manager**: si apre in una finestra dedicata, davanti alle altre. Mentre parte compare per un attimo la finestrella **"Tab Manager"**, che mostra il passaggio in corso (avvio del server, apertura della finestra): basta un clic, cliccare di nuovo non serve.
 
 ## I tuoi brani: dove sono e come non perderli
@@ -62,7 +64,7 @@ Per aggiornare a mano: scarica il nuovo ZIP, sbloccalo, estrailo al posto della 
 1. Nella cartella dell'app, doppio clic su **`Disinstalla Tab Manager.cmd`** e conferma con **S**.
    Chiude l'app, fa una copia di sicurezza dei brani in `Documenti\Tab Manager\Backup` e cancella i collegamenti **Tab Manager**.
 2. **I brani non vengono mai cancellati**: restano in `Documenti\Tab Manager`, con le copie di sicurezza. Se reinstalli, li ritrovi com'erano. Se vuoi davvero eliminarli, cancella tu quella cartella.
-3. Alla fine la finestra scrive dov'è la cartella dell'app: chiudi la finestra nera e **cancella la cartella** da Esplora file.
+3. Alla fine un messaggio riepiloga dove sono i brani e dov'è la cartella dell'app: premi OK (la finestra nera si chiude da sola) e **cancella la cartella** da Esplora file.
 
 Node.js resta installato, perché può servire ad altri programmi. Se vuoi toglierlo: Impostazioni → App → App installate → **Node.js** → Disinstalla.
 
