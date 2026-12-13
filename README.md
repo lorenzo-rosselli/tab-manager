@@ -1,8 +1,8 @@
 # Tab Manager
 
-Tab Manager è una piccola applicazione, personale e locale, per scrivere, archiviare ed esportare in Word (.docx) tabulature per basso e chitarra e parti per voce.
+Tab Manager è una piccola applicazione per scrivere, archiviare ed esportare in file .docx tabulature per basso e chitarra e parti per voce.
 
-L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o le incolla su un foglio che è già il documento Word finale, e l'app le salva in un archivio e le esporta in un documento Word pronto da stampare o da modificare.
+L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o le incolla su un foglio che è già il documento .docx finale, e l'app le salva in un archivio e le esporta in un file .docx pronto da stampare o da modificare.
 
 ## Installazione (Windows 10/11)
 
@@ -31,7 +31,7 @@ I brani stanno in **`Documenti\Tab Manager\database.sqlite`**, fuori dalla carte
 Si tengono le ultime 30.
 
 **Backup da tenere al sicuro**: nella pagina **Libreria** (l'elenco dei brani), pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
-- tutti i brani in Word (`.docx`), da aprire e stampare anche senza Tab Manager;
+- tutti i brani in file `.docx`, da aprire e stampare anche senza Tab Manager;
 - il file `database.sqlite`, che serve per il ripristino;
 - un `LEGGIMI.txt` con le istruzioni.
 

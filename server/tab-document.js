@@ -9,7 +9,7 @@
 |   ] }
 |
 | Questo file sa crearlo vuoto, leggerlo in modo sicuro (solo ciò che l'app conosce)
-| e trasformarlo in HTML per l'anteprima. docx.js lo usa per il Word.
+| e trasformarlo in HTML per l'anteprima. docx.js lo usa per il file .docx.
 */
 
 import { escapeHtml } from './html.js';
@@ -57,7 +57,7 @@ const allowedSize = (size) => (FONT_SIZES.includes(size) ? size : null);
 | Due interruzioni di fila danno una pagina vuota (un paragrafo vuoto su una pagina a sé);
 | un'interruzione in fondo al foglio, senza niente dopo, viene ignorata.
 | Font, dimensioni e colori non ammessi vengono ignorati (resta il predefinito).
-| "font" e "size" del paragrafo (attributi fontFamily e fontSize, come il segno di paragrafo di Word)
+| "font" e "size" del paragrafo (attributi fontFamily e fontSize, come il segno di paragrafo nel formato .docx)
 | contano solo per una riga vuota: danno la sua altezza.
 */
 export function paragraphs(doc) {
@@ -115,7 +115,7 @@ export function paragraphs(doc) {
                         break;
                     }
                     case 'highlight': {
-                        // Solo gli evidenziatori di Word (l'editor converte nel più vicino quelli incollati).
+                        // Solo gli evidenziatori del formato .docx (l'editor converte nel più vicino quelli incollati).
                         const highlight = hexColor(mark.attrs?.color);
                         run.highlight = highlight && HIGHLIGHTS[highlight] ? highlight : null;
                         break;

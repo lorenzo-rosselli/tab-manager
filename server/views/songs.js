@@ -188,7 +188,7 @@ export function indexPage({ songs, search, sortParam, columns }) {
 }
 
 /*
-| Anteprima di un brano. Il foglio, come nel Word: pagine A4 (21 × 29,7 cm) con margini di 2 cm,
+| Anteprima di un brano. Il foglio, come nel file .docx: pagine A4 (21 × 29,7 cm) con margini di 2 cm,
 | disegnate da resources/js/tab-pages.js (data-paginate) dietro al testo. toHtml() fa l'escaping di
 | tutto il testo, quindi il risultato si inserisce così com'è.
 | data-escape-to: il tasto Esc porta alla Libreria (resources/js/app.js).

@@ -12,10 +12,10 @@
 }
 
 /*
-| Foglio della tabulatura (editor nel form e anteprima): come un documento Word.
+| Foglio della tabulatura (editor nel form e anteprima): come il file .docx che si scarica.
 | Il testo senza formattazione propria usa Lucida Console 12 pt; i paragrafi non hanno spazi
 | tra loro e un paragrafo vuoto resta una riga vuota. Interlinea "normal": quella del font,
-| come l'interlinea singola del Word.
+| come l'interlinea singola del file .docx.
 */
 .tab-sheet {
     font-family: 'Lucida Console', monospace;

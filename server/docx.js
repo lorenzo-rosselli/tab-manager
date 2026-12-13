@@ -1,12 +1,11 @@
 /*
 |--------------------------------------------------------------------------
-| Documento Word (.docx) di un brano: è esattamente il contenuto del suo foglio
+| File .docx di un brano: è esattamente il contenuto del suo foglio
 |--------------------------------------------------------------------------
 | - pagina A4 con margini di 2 cm; testo predefinito Lucida Console 12 pt;
-| - ogni paragrafo del foglio diventa un paragrafo Word (interlinea singola, nessuno spazio
+| - ogni paragrafo del foglio diventa un paragrafo del .docx (interlinea singola, nessuno spazio
 |   prima/dopo), con il suo allineamento; ogni pezzo di testo mantiene la sua formattazione;
-| - il paragrafo che segue un'interruzione di pagina ha "Anteponi interruzione di pagina"
-|   (pageBreakBefore): inizia su una pagina nuova senza lasciare una riga vuota in cima;
+| - il paragrafo che segue un'interruzione di pagina ha pageBreakBefore: inizia su una pagina nuova senza lasciare una riga vuota in cima;
 | - gli spazi restano (la libreria scrive il testo con xml:space="preserve") e i caratteri speciali
 |   come & o < (es. armonici <7>) vengono protetti: il file resta sempre leggibile.
 | La libreria "docx" si carica solo la prima volta che serve un documento (avvio più rapido).
@@ -15,7 +14,7 @@
 import { paragraphs } from './tab-document.js';
 import { DEFAULT_FONT, DEFAULT_FONT_SIZE, HIGHLIGHTS } from './songs.js';
 
-const TWIPS_PER_CM = 567; // le misure di Word sono in "twip": 1 cm = 567 twip
+const TWIPS_PER_CM = 567; // le misure del formato .docx sono in "twip": 1 cm = 567 twip
 const MARGIN = 2 * TWIPS_PER_CM;
 
 let docxModule = null;
@@ -33,7 +32,7 @@ export async function generateDocx(song) {
     const children = paragraphs(song.tab).map((paragraph) => {
         const runs = [];
 
-        // Riga vuota con un font o una dimensione: uno spazio con quel formato, così Word le dà la
+        // Riga vuota con un font o una dimensione: uno spazio con quel formato, così nel .docx ha la
         // stessa altezza che ha nel foglio (senza testo sarebbe alta come il testo predefinito).
         if (paragraph.runs.length === 0 && (paragraph.font || paragraph.size)) {
             runs.push(new TextRun({
@@ -56,7 +55,7 @@ export async function generateDocx(song) {
                 italics: run.italic,
                 underline: run.underline ? { type: UnderlineType.SINGLE } : undefined,
                 color: run.color ? run.color.slice(1) : undefined, // senza colore = automatico (nero)
-                highlight: run.highlight ? HIGHLIGHTS[run.highlight][1] : undefined, // evidenziatore di Word
+                highlight: run.highlight ? HIGHLIGHTS[run.highlight][1] : undefined, // nome dell'evidenziatore nel formato .docx
             }));
         }
 
