@@ -359,7 +359,15 @@ try {
         "--window-position=$left,$top",
         '--no-first-run',
         '--no-default-browser-check',
-        '--hide-crash-restore-bubble'   # niente "Ripristina pagine" dopo la chiusura per l'aggiornamento
+        '--hide-crash-restore-bubble',   # niente "Ripristina pagine" dopo la chiusura per l'aggiornamento
+        # Il profilo dell'app non entra nell'account Microsoft di Windows (msImplicitSignin: niente
+        # avviso "È in corso la sincronizzazione..." al primo avvio, né preferiti, password o
+        # estensioni dell'utente nella finestra dell'app) e, chiudendo la finestra, Edge non riparte
+        # in background con il profilo di tutti i giorni (msEdgeStartupBoost). Sono nomi interni di
+        # Edge, non documentati: Edge legge un solo --disable-features, quindi stanno insieme.
+        # --disable-sync spegne la sincronizzazione anche nei profili già collegati a un account.
+        '--disable-features=msImplicitSignin,msEdgeStartupBoost',
+        '--disable-sync'
     )
 
     # La finestrella resta finché la prima pagina non è caricata, cioè finché la finestra di Edge
