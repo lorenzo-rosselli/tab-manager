@@ -9,5 +9,8 @@ rem ----------------------------------------------------------------------------
 title Disinstallazione di Tab Manager
 cd /d "%~dp0"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows\uninstall.ps1"
-echo.
-pause
+rem Si chiude da sola se tutto e' andato bene; in caso di errore resta aperta per leggerlo.
+if errorlevel 1 (
+    echo.
+    pause
+)
