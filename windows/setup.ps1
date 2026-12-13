@@ -13,11 +13,7 @@
 |  5. l'archivio: prima di aggiornarlo ne fa una copia in Documenti\Tab Manager\Backup, poi esegue
 |     le migrazioni nuove; la prima volta lo crea vuoto;
 |  6. il collegamento "Tab Manager" sul desktop e nella cartella dell'app;
-|  7. la pulizia dei file che le versioni precedenti dell'app (basate su PHP) lasciavano sul computer:
-|     le loro librerie e i loro file nella cartella dell'app, e il PHP che avevano installato
-|     (%USERPROFILE%\.config\herd-lite, con la sua voce nel PATH). Si fa solo alla fine, quando tutto
-|     il resto è riuscito: se l'installazione si ferma prima, la versione precedente funziona ancora;
-|  8. avvia l'app.
+|  7. avvia l'app.
 |
 | Si può rilanciare quando si vuole: è anche il modo per aggiornare l'app a mano. L'aggiornamento
 | automatico (update.ps1) lo esegue con -NoLaunch: alla fine non apre l'app, ci pensa lui.
@@ -57,14 +53,6 @@ Set-Location $root
 function Write-Step([string] $text) {
     Write-Host ''
     Write-Host "==> $text" -ForegroundColor Cyan
-}
-
-# Avviso in giallo per qualcosa che non è riuscito ma non ferma l'installazione. Se ce n'è almeno
-# uno, alla fine la finestra resta aperta finché non si preme Invio, così l'avviso si legge.
-$script:warnings = 0
-function Write-Notice([string] $text) {
-    Write-Host $text -ForegroundColor Yellow
-    $script:warnings++
 }
 
 # Rilegge il PATH di sistema e dell'utente: i programmi appena installati lo modificano.
@@ -125,64 +113,6 @@ function Test-SamePath([string] $a, [string] $b) {
     return [System.IO.Path]::GetFullPath($a).TrimEnd('\') -ieq [System.IO.Path]::GetFullPath($b).TrimEnd('\')
 }
 
-# Cancella una cartella o un file della cartella dell'app, se c'è (riprova per qualche secondo se è in uso).
-function Remove-AppPath([string] $relative) {
-    $path = Join-Path $root $relative
-    if (-not (Test-Path -LiteralPath $path)) {
-        return
-    }
-    for ($i = 0; $i -lt 10; $i++) {
-        try {
-            Remove-Item -LiteralPath $path -Recurse -Force
-            Write-Host "Tolto: $relative"
-            return
-        } catch {
-            Start-Sleep -Milliseconds 500
-        }
-    }
-    Write-Notice "Non sono riuscito a togliere $relative (non serve più: si può cancellare a mano)."
-}
-
-# Pulizia dei resti delle versioni precedenti dell'app, basate su PHP (Laravel): librerie (vendor),
-# file di servizio e codice che questa versione non usa più. Non tocca mai i file .sqlite (in una
-# vecchia installazione l'archivio poteva essere in database\database.sqlite).
-function Remove-PhpLeftovers {
-    foreach ($relative in @('vendor', 'bootstrap', 'app', 'config', 'lang', 'routes', 'resources\views',
-            'storage\framework', 'storage\app\public', 'database\migrations', 'database\seeders', 'database\factories',
-            'composer.json', 'composer.lock', 'public\index.php', 'public\.htaccess', 'public\robots.txt',
-            'storage\logs\laravel.log', 'storage\logs\browser.log', 'database\database.sqlite.spostato')) {
-        Remove-AppPath $relative
-    }
-}
-
-# Il PHP che le versioni precedenti dell'app installavano con php.new: cartella
-# %USERPROFILE%\.config\herd-lite e la sua voce nel PATH dell'utente.
-function Remove-PhpNew {
-    $herd = Join-Path $env:USERPROFILE '.config\herd-lite'
-    $herdBin = Join-Path $herd 'bin'
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    if ($userPath) {
-        $entries = $userPath -split ';' | Where-Object { $_ }
-        $kept = $entries | Where-Object { $_.TrimEnd('\') -ine $herdBin }
-        if (@($kept).Count -ne @($entries).Count) {
-            [Environment]::SetEnvironmentVariable('Path', ($kept -join ';'), 'User')
-            Write-Host "Tolto dal PATH dell'utente: $herdBin"
-        }
-    }
-    if (Test-Path -LiteralPath $herd) {
-        try {
-            Remove-Item -LiteralPath $herd -Recurse -Force
-            Write-Host "Tolto il PHP di php.new: $herd"
-            $config = Split-Path -Parent $herd
-            if ((Test-Path -LiteralPath $config) -and -not (Get-ChildItem -LiteralPath $config -Force)) {
-                Remove-Item -LiteralPath $config -Force
-            }
-        } catch {
-            Write-Notice "Non sono riuscito a togliere $herd (si può cancellare a mano)."
-        }
-    }
-}
-
 try {
     Write-Host 'Installazione di Tab Manager' -ForegroundColor White
     Write-Host "Cartella dell'app: $root"
@@ -200,7 +130,7 @@ try {
     # File scaricati da Internet (ZIP non sbloccato): si toglie il segno, così gli script
     # e il collegamento partono senza blocchi. Su file già sbloccati non fa niente.
     Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch '\\(node_modules|vendor)\\' } |
+        Where-Object { $_.FullName -notmatch '\\node_modules\\' } |
         Unblock-File -ErrorAction SilentlyContinue
 
     Update-Path
@@ -260,14 +190,6 @@ try {
     Write-Step 'Creo i collegamenti...'
     & (Join-Path $PSScriptRoot 'install-shortcut.ps1')
 
-    # 7. Resti delle versioni precedenti (solo ora che tutto il resto è riuscito)
-    if ((Test-Path (Join-Path $root 'vendor')) -or (Test-Path (Join-Path $root 'composer.json')) -or
-        (Test-Path (Join-Path $env:USERPROFILE '.config\herd-lite'))) {
-        Write-Step 'Tolgo i file delle versioni precedenti che non servono più...'
-        Remove-PhpLeftovers
-        Remove-PhpNew
-    }
-
     Write-Host ''
     if ($NoLaunch) {
         Write-Host 'Installazione completata.' -ForegroundColor Green
@@ -275,10 +197,6 @@ try {
     }
     Write-Host 'Installazione completata. Apro Tab Manager...' -ForegroundColor Green
     Start-Process -FilePath (Join-Path $root 'Tab Manager.lnk')
-    if ($script:warnings -gt 0) {
-        Write-Host ''
-        [void] (Read-Host 'Ci sono avvisi in giallo qui sopra. Premi Invio per chiudere questa finestra')
-    }
     exit 0
 } catch {
     Write-Host ''

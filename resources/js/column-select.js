@@ -8,7 +8,7 @@
 | di pagina non contano.
 |
 | Si attiva:
-| - tenendo premuto Alt mentre si trascina (come in Word);
+| - tenendo premuto Alt mentre si trascina;
 | - trascinando con la rotella premuta;
 | - con il pulsante "Selezione a colonna" nella barra acceso: ogni trascinamento seleziona a colonna
 |   (un clic senza trascinare mette il cursore, come sempre). La scelta resta salvata nel browser.

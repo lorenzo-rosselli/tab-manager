@@ -11,6 +11,8 @@
 |   PUT    /songs/:id            salva le modifiche
 |   DELETE /songs/:id            elimina il brano
 |   GET    /songs/:id/docx       scarica il .docx
+|   GET    /songs/:id/pdf        scarica il .pdf (lo crea Edge senza finestra, vedi pdf.js)
+|   GET    /songs/:id/print      pagina di stampa del foglio (aperta dal pulsante "Stampa")
 |   GET    /backup               scarica lo ZIP di backup (tutti i brani in .docx + database)
 |   GET    /theme/sync           ricopia il tema del cookie nel file della finestrella di avvio (204)
 |   GET    /updates/check        cerca su GitHub una Release più nuova (JSON)
@@ -28,13 +30,14 @@ import { windowTitle } from './app-version.js';
 import { backupZip, zipName } from './backup.js';
 import { docxFilename, generateDocx } from './docx.js';
 import { flash, pullFlash } from './flash.js';
+import { generatePdf, pdfFilename } from './pdf.js';
 import { createSong, deleteSong, findSong, listSongs, SORTABLE, updateSong } from './songs.js';
 import * as updates from './update-checker.js';
 import { pullNotes } from './update-notes.js';
 import { cleanInput, validateSong } from './validation.js';
 import { formPage } from './views/form.js';
 import { layout } from './views/layout.js';
-import { indexPage, indexUrl, messagePage, showPage } from './views/songs.js';
+import { indexPage, indexUrl, messagePage, printPage, showPage } from './views/songs.js';
 
 /*
 | Pagina completa: contenuto + struttura comune. A ogni pagina: note dell'ultimo aggiornamento
@@ -190,6 +193,15 @@ export function routes() {
         res.attachment(docxFilename(song))
             .type('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             .send(buffer);
+    }));
+
+    router.get('/songs/:id/pdf', withSong(async (req, res, song) => {
+        const buffer = await generatePdf(song);
+        res.attachment(pdfFilename(song)).type('application/pdf').send(buffer);
+    }));
+
+    router.get('/songs/:id/print', withSong((req, res, song) => {
+        res.type('html').send(String(printPage(song)));
     }));
 
     router.get('/backup', run(async (req, res) => {

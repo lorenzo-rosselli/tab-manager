@@ -2,7 +2,7 @@
 |--------------------------------------------------------------------------
 | Pagine A4 del foglio (editor nel form e anteprima del brano)
 |--------------------------------------------------------------------------
-| Il foglio è un unico testo continuo, ma viene mostrato su pagine A4 separate, come in Word:
+| Il foglio è un unico testo continuo, ma viene mostrato su pagine A4 separate, come nel file .docx:
 | - pagina 21 × 29,7 cm, margini di 2 cm → zona scrivibile alta 25,7 cm;
 | - tra una pagina e l'altra una striscia grigia di 1 cm.
 |
@@ -14,10 +14,10 @@
 | 3. drawPages() disegna dietro al testo le pagine bianche, con il bordo tratteggiato dei margini.
 |
 | Nell'editor gli spazi sono "decorazioni" di Tiptap (resources/js/tab-editor.js): si vedono ma non fanno
-| parte del documento, quindi non finiscono né nel JSON né nel Word. Nell'anteprima (elemento con
+| parte del documento, quindi non finiscono né nel JSON né nel file .docx. Nell'anteprima (elemento con
 | data-paginate) sono semplici <div> inseriti da questo file.
-| La posizione dei salti pagina è molto vicina a quella di Word, ma non garantita al millimetro:
-| browser e Word misurano le righe in modo leggermente diverso.
+| La posizione dei salti pagina è molto vicina a quella del file .docx, ma non garantita al millimetro:
+| il browser e i programmi che aprono il .docx misurano le righe in modo leggermente diverso.
 */
 
 const CM = 96 / 2.54; // pixel CSS in un centimetro

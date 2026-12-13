@@ -3,7 +3,7 @@
 | Brani: costanti del foglio e accesso all'archivio
 |--------------------------------------------------------------------------
 | Le costanti sono usate dal form (barra di formattazione), dalla lettura del foglio
-| (tab-document.js) e dal Word (docx.js).
+| (tab-document.js) e dal file .docx (docx.js).
 | Un brano letto dall'archivio è un oggetto con: id, artist, title, band, instrument, strings,
 | show_instrument e show_band (vero/falso), tab (il foglio, già decodificato dal JSON),
 | created_at e updated_at.
@@ -20,7 +20,7 @@ export const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20];
 
 export const ALIGNMENTS = { left: 'Allinea a sinistra', center: 'Centra', right: 'Allinea a destra' };
 
-// Tavolozza del colore del testo (i "colori standard" di Word). Senza colore il testo è "Automatico"
+// Tavolozza del colore del testo (colori standard). Senza colore il testo è "Automatico"
 // (nero). Il testo incollato può avere anche altri colori: il foglio ammette qualsiasi #RRGGBB.
 export const TEXT_COLORS = {
     '#C00000': 'Rosso scuro',
@@ -34,8 +34,8 @@ export const TEXT_COLORS = {
     '#7F7F7F': 'Grigio',
 };
 
-// Colori dell'evidenziatore: valore => [nome mostrato, nome dell'evidenziatore in Word].
-// Word ammette solo una tavolozza fissa di evidenziatori, quindi si usano quelli.
+// Colori dell'evidenziatore: valore => [nome mostrato, nome dell'evidenziatore nel formato .docx].
+// Il formato .docx ammette solo una tavolozza fissa di evidenziatori, quindi si usano quelli.
 export const HIGHLIGHTS = {
     '#FFFF00': ['Giallo', 'yellow'],
     '#00FF00': ['Verde', 'green'],

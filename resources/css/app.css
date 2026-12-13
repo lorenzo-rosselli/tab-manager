@@ -12,10 +12,10 @@
 }
 
 /*
-| Foglio della tabulatura (editor nel form e anteprima): come un documento Word.
+| Foglio della tabulatura (editor nel form e anteprima): come il file .docx che si scarica.
 | Il testo senza formattazione propria usa Lucida Console 12 pt; i paragrafi non hanno spazi
 | tra loro e un paragrafo vuoto resta una riga vuota. Interlinea "normal": quella del font,
-| come l'interlinea singola del Word.
+| come l'interlinea singola del file .docx.
 */
 .tab-sheet {
     font-family: 'Lucida Console', monospace;
@@ -166,6 +166,39 @@
 
 .ProseMirror .tab-page-break.ProseMirror-selectednode {
     color: #2563eb;
+}
+
+/*
+| Pagina di stampa di un brano (/songs/:id/print, pulsante "Stampa"): solo il foglio, senza le pagine
+| disegnate dallo script. Le pagine le fa il browser: A4 come il file .docx. La pagina di stampa non ha
+| margini (margin: 0), così il browser non ha spazio per intestazione e piè di pagina (titolo, data,
+| indirizzo 127.0.0.1…) e non li stampa; i 2 cm di margine li dà il foglio con il suo padding, che
+| box-decoration-break: clone ripete in cima e in fondo a ogni pagina (zona utile 17 cm, come nel
+| file .docx). Un paragrafo non si spezza tra due pagine (una riga
+| di tabulatura resta intera) e dopo un'interruzione di pagina si va a pagina nuova. Colori ed
+| evidenziatori si stampano anche con "Grafica di sfondo" spenta nella finestra di stampa.
+*/
+@page {
+    size: A4;
+    margin: 0;
+}
+
+.tab-print {
+    box-sizing: border-box;
+    width: 21cm;
+    padding: 2cm;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.tab-print > p {
+    break-inside: avoid;
+}
+
+.tab-print > .tab-page-break + * {
+    break-before: page;
 }
 
 /*

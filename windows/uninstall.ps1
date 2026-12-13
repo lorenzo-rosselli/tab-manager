@@ -7,8 +7,9 @@
 |     una copia di sicurezza dell'archivio dei brani in Documenti\Tab Manager\Backup
 |     (node server\cli.js backup --label="prima della disinstallazione");
 |  2. cancella il collegamento "Tab Manager" sul desktop e quello nella cartella dell'app;
-|  3. cancella il profilo di Edge della finestra dell'app (%LOCALAPPDATA%\TabManager\Edge) e la copia
-|     della versione precedente lasciata dall'aggiornamento automatico (...\versione-precedente);
+|  3. cancella il profilo di Edge della finestra dell'app (%LOCALAPPDATA%\TabManager\Edge), la cartella
+|     usata da Edge per creare i file .pdf (%TEMP%\TabManager-pdf) e la copia della versione
+|     precedente lasciata dall'aggiornamento automatico (...\versione-precedente);
 |
 | Non tocca mai:
 |  - l'archivio dei brani e le sue copie (Documenti\Tab Manager): reinstallando Tab Manager si
@@ -149,6 +150,14 @@ try {
         Write-Step "Cancello il profilo di Edge dell'app..."
         Remove-Path $edgeProfile
         Write-Host "Cancellato: $edgeProfile"
+    }
+
+    # Cartella in cui Edge, senza finestra, crea i file .pdf (server\pdf.js): il suo profilo.
+    $pdfFolder = Join-Path ([System.IO.Path]::GetTempPath()) 'TabManager-pdf'
+    if (Test-Path $pdfFolder) {
+        Write-Step "Cancello la cartella usata per creare i file .pdf..."
+        Remove-Path $pdfFolder
+        Write-Host "Cancellato: $pdfFolder"
     }
 
     # Copia di riserva lasciata dall'aggiornamento automatico (update.ps1).

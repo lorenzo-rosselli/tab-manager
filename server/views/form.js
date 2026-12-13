@@ -14,8 +14,8 @@
 | modifiche non salvate, Annulla non esce subito: resources/js/tab-editor.js apre la finestra di
 | conferma "discard-changes" (API Popover di HTML, come la conferma dell'eliminazione).
 |
-| Il foglio è esattamente il documento Word che verrà scaricato:
-| - in alto la barra di formattazione (come in Word): agisce sul testo selezionato (font, dimensione,
+| Il foglio è esattamente il file .docx che verrà scaricato:
+| - in alto la barra di formattazione: agisce sul testo selezionato (font, dimensione,
 |   G/C/S, colori) o sui paragrafi selezionati (allineamento);
 | - sotto, le pagine A4 (21 × 29,7 cm) con margini di 2 cm, disegnate da resources/js/tab-pages.js;
 | - gli ultimi pulsanti della barra inseriscono un'interruzione di pagina (anche con Ctrl+Invio) e,
@@ -274,7 +274,7 @@ export function formPage({ song, old, errors }) {
         <input type="hidden" id="tab" name="tab" value="${tabJson}">
 
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Il foglio è il documento Word: stessa pagina A4, stessi margini, stessa formattazione.
+            Il foglio è il file .docx che scaricherai: stessa pagina A4, stessi margini, stessa formattazione.
             La formattazione si applica al testo selezionato.
         </p>
         ${error(errors, 'tab')}

@@ -1,8 +1,8 @@
 # Tab Manager
 
-Tab Manager è una piccola applicazione, personale e locale, per scrivere, archiviare ed esportare in Word (.docx) tabulature per basso e chitarra e parti per voce.
+Tab Manager è una piccola applicazione per scrivere, archiviare, stampare ed esportare in file .pdf e .docx tabulature per basso e chitarra e parti per voce.
 
-L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o le incolla su un foglio che è già il documento Word finale, e l'app le salva in un archivio e le esporta in un documento Word pronto da stampare o da modificare.
+L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o le incolla su un foglio che è già il documento .docx finale, e l'app le salva in un archivio, le stampa (pulsante con la stampante, nell'elenco e nell'anteprima del brano) e le esporta (pulsante con la freccia in giù: si sceglie .pdf, pronto da stampare o da condividere, oppure .docx, da modificare).
 
 ## Installazione (Windows 10/11)
 
@@ -31,7 +31,7 @@ I brani stanno in **`Documenti\Tab Manager\database.sqlite`**, fuori dalla carte
 Si tengono le ultime 30.
 
 **Backup da tenere al sicuro**: nella pagina **Libreria** (l'elenco dei brani), pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
-- tutti i brani in Word (`.docx`), da aprire e stampare anche senza Tab Manager;
+- tutti i brani in file `.docx`, da aprire e stampare anche senza Tab Manager;
 - il file `database.sqlite`, che serve per il ripristino;
 - un `LEGGIMI.txt` con le istruzioni.
 
@@ -53,7 +53,6 @@ Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in al
 
 Altre cose da sapere:
 - I brani non vengono toccati: prima di aggiornare ne fa comunque una copia in `Documenti\Tab Manager\Backup`.
-- Se sul computer sono rimasti file di versioni precedenti di Tab Manager che non servono più (compresi i programmi che le versioni precedenti avevano installato solo per sé), l'aggiornamento li toglie da solo.
 - Senza Internet la ricerca non riesce: te lo dice e puoi riprovare più tardi.
 - Se l'aggiornamento non riesce, rimette la versione di prima e mostra un messaggio con l'errore. I dettagli sono nel file `%LOCALAPPDATA%\TabManager\aggiornamento.log`.
 

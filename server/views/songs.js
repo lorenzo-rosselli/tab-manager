@@ -72,6 +72,46 @@ export function deleteButton(song) {
 </div>`;
 }
 
+/*
+| Pulsante "Stampa": resources/js/app.js carica la pagina di stampa del brano (printPage) in un
+| riquadro invisibile e apre la finestra di stampa del browser, senza lasciare la pagina in cui si è.
+*/
+export function printButton(song, classes = iconLink) {
+    return html`
+<button type="button" data-print="/songs/${song.id}/print" title="Stampa" aria-label="Stampa"
+        class="cursor-pointer ${classes}">
+    ${icon('printer')}
+</button>`;
+}
+
+/*
+| Pulsante "Scarica / esporta" (freccia in giù) con il suo menu: due voci una sopra l'altra, le icone
+| dei formati (.PDF rossa, .DOCX blu), con il nome come tooltip e aria-label.
+| Il menu è un popover di HTML aperto dal pulsante (popovertarget), senza JavaScript: si chiude
+| cliccando fuori o con Esc, e sta sopra a tutto (anche fuori dal riquadro della tabella, che
+| scorre). Si posiziona sotto il pulsante, centrato, con l'"anchor positioning" del CSS
+| (anchor-name / position-anchor, position-area: bottom); se sotto non c'è spazio (ultime righe
+| dell'elenco) si apre sopra (position-try-fallbacks: flip-block). Scelto un formato, resources/js/app.js lo chiude.
+| buttonClasses: l'aspetto del pulsante (nell'elenco lo sfondo al passaggio del mouse è più chiaro, come le altre icone della riga).
+*/
+export function downloadMenu(song, buttonClasses = iconLink) {
+    const id = `download-song-${song.id}`;
+    const anchor = `--download-song-${song.id}`;
+    const item = 'flex rounded-md p-1 hover:bg-gray-100 dark:hover:bg-gray-700 *:size-10';
+    return html`
+<button type="button" popovertarget="${id}" title="Scarica / esporta" aria-label="Scarica / esporta"
+        style="anchor-name: ${anchor}" class="cursor-pointer ${buttonClasses}">
+    ${icon('download')}
+</button>
+
+<div id="${id}" popover data-download-menu aria-label="Scarica / esporta"
+     style="position-anchor: ${anchor}; inset: auto; position-area: bottom; margin: 4px 0; position-try-fallbacks: flip-block"
+     class="flex-col gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-lg open:flex dark:border-gray-700 dark:bg-gray-800">
+    <a href="/songs/${song.id}/pdf" title="Scarica .pdf" aria-label="Scarica .pdf" class="${item}">${icon('file-pdf')}</a>
+    <a href="/songs/${song.id}/docx" title="Scarica .docx" aria-label="Scarica .docx" class="${item}">${icon('file-docx')}</a>
+</div>`;
+}
+
 const chevron = (direction) => icon(direction === 'asc' ? 'chevron-up' : 'chevron-down');
 
 /*
@@ -142,10 +182,8 @@ export function indexPage({ songs, search, sortParam, columns }) {
                                        class="rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white">
                                         ${icon('pencil')}
                                     </a>
-                                    <a href="/songs/${song.id}/docx" title="Scarica .docx" aria-label="Scarica .docx"
-                                       class="rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white">
-                                        ${icon('download')}
-                                    </a>
+                                    ${downloadMenu(song, 'rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white')}
+                                    ${printButton(song, 'rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white')}
                                     ${deleteButton(song)}
                                 </div>
                             </td>
@@ -188,7 +226,7 @@ export function indexPage({ songs, search, sortParam, columns }) {
 }
 
 /*
-| Anteprima di un brano. Il foglio, come nel Word: pagine A4 (21 × 29,7 cm) con margini di 2 cm,
+| Anteprima di un brano. Il foglio, come nel file .docx: pagine A4 (21 × 29,7 cm) con margini di 2 cm,
 | disegnate da resources/js/tab-pages.js (data-paginate) dietro al testo. toHtml() fa l'escaping di
 | tutto il testo, quindi il risultato si inserisce così com'è.
 | data-escape-to: il tasto Esc porta alla Libreria (resources/js/app.js).
@@ -212,10 +250,8 @@ export function showPage(song) {
             <a href="/songs/${song.id}/edit" title="Modifica" aria-label="Modifica" class="${iconLink}">
                 ${icon('pencil')}
             </a>
-            <a href="/songs/${song.id}/docx" title="Scarica .docx" aria-label="Scarica .docx"
-               class="rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
-                ${icon('download')}
-            </a>
+            ${downloadMenu(song)}
+            ${printButton(song)}
             ${deleteButton(song)}
         </div>
     </div>
@@ -228,6 +264,28 @@ export function showPage(song) {
     </div>
 
     ${vite('resources/js/tab-pages.js')}`;
+}
+
+/*
+| Pagina di stampa di un brano: solo il foglio, senza l'intestazione e la struttura comune.
+| Non si apre da sola: il pulsante "Stampa" la carica in un riquadro invisibile e la stampa
+| (resources/js/app.js). Le pagine le fa il browser con le regole di stampa di app.css (.tab-print):
+| A4 con margini di 2 cm, come il file .docx. Il titolo "Artista - Titolo" è anche il nome
+| proposto salvando in PDF.
+*/
+export function printPage(song) {
+    return html`<!DOCTYPE html>
+<html lang="it" class="scheme-light">
+<head>
+    <meta charset="utf-8">
+    <title>${song.artist} - ${song.title}</title>
+    ${vite('resources/css/app.css')}
+</head>
+<body class="bg-white">
+    <div class="tab-sheet tab-print">${raw(toHtml(song.tab))}</div>
+</body>
+</html>
+`;
 }
 
 // Pagina "non trovata" (brano inesistente o indirizzo sbagliato) e pagina di errore.

@@ -13,25 +13,26 @@
 |   Seguono i campi del form finché non vengono modificate a mano nel foglio: ogni riga automatica
 |   ricorda il testo scritto in automatico (attributo autoText); se il testo nel foglio è diverso,
 |   vuol dire che è stata modificata e non viene più toccata.
-| - Testo incollato (dal foglio stesso, da Word o da una pagina web): colori ed evidenziatori vengono
-|   riconosciuti e convertiti nella forma #RRGGBB; l'evidenziatore diventa il più vicino tra quelli di Word.
+| - Testo incollato (dal foglio stesso, da un documento .docx o da una pagina web): colori ed evidenziatori
+|   vengono riconosciuti e convertiti nella forma #RRGGBB; l'evidenziatore diventa il più vicino tra quelli
+|   ammessi dal formato .docx.
 |   Anche font e dimensione vengono puliti ("10.0pt" → "10pt", virgolette tolte).
 | - Le tavolozze dei colori si chiudono cliccando fuori o con Esc. Esc non fa uscire dal form,
 |   così non si perdono le modifiche per sbaglio.
 | - Annulla con modifiche non salvate: prima di uscire chiede conferma (finestra #discard-changes).
-| - Pagine: il foglio è mostrato su pagine A4 separate come in Word (calcolo in resources/js/tab-pages.js).
+| - Pagine: il foglio è mostrato su pagine A4 separate come nel file .docx (calcolo in resources/js/tab-pages.js).
 |   L'interruzione di pagina (pulsante nella barra o Ctrl+Invio) fa iniziare su una pagina nuova
-|   il paragrafo che la segue, anche nel Word.
+|   il paragrafo che la segue, anche nel file .docx.
 | - Numero di corde (campo accanto allo strumento): il menu mostra solo le scelte dello strumento e
 |   propone la prima (basso 4, chitarra 6); per la voce resta "—" ed è disattivato. Con un numero di corde
 |   scelto, il pulsante "Inserisci tabulatura vuota" aggiunge
 |   in fondo al foglio una riga per corda, per esempio "G|" seguito da 68 trattini.
-| - Sovrascrittura (pulsante "INS" nella barra o tasto Ins, come in Word): scrivendo, ogni carattere
+| - Sovrascrittura (pulsante "INS" nella barra o tasto Ins): scrivendo, ogni carattere
 |   sostituisce quello a destra del cursore invece di spingerlo avanti, così le righe della tabulatura
 |   restano allineate; Backspace rimette un trattino al posto del carattere cancellato e la barra
 |   spaziatrice scrive un trattino invece dello spazio.
 |   La scelta resta salvata nel browser (localStorage).
-| - Righe vuote: hanno anche loro un font e una dimensione (come il segno di paragrafo di Word), così
+| - Righe vuote: hanno anche loro un font e una dimensione (come il segno di paragrafo nel formato .docx), così
 |   cambiando la dimensione di più righe cambia anche l'altezza di quelle vuote (estensione EmptyLineFont).
 | - Selezione a colonna (Alt + trascinamento, trascinamento con la rotella o pulsante nella barra):
 |   seleziona un rettangolo di caratteri su più righe, per scrivere, cancellare, copiare, incollare e
@@ -89,9 +90,9 @@ const AutoLine = Extension.create({
 
 // Una riga vuota non ha testo, quindi non ha segni di font o di dimensione: senza questa estensione
 // sarebbe sempre alta come il testo predefinito (Lucida Console 12 pt), anche in mezzo a righe a 14 pt.
-// Come il segno di paragrafo di Word, ogni paragrafo può avere un suo font e una sua dimensione
+// Come il segno di paragrafo nel formato .docx, ogni paragrafo può avere un suo font e una sua dimensione
 // (attributi fontFamily e fontSize del paragrafo), che contano solo quando il paragrafo è vuoto:
-// app.css li applica alle righe vuote, l'anteprima e il Word li leggono dal server (server/tab-document.js).
+// app.css li applica alle righe vuote, l'anteprima e il file .docx li leggono dal server (server/tab-document.js).
 // Il formato di una riga vuota si decide così:
 // 1. scegliendo font o dimensione dalla barra con una selezione: anche le righe vuote selezionate
 //    (comando setEmptyLinesFormat, usato dalla barra insieme a setFontFamily e setFontSize);
@@ -238,7 +239,7 @@ const EmptyLineFont = Extension.create({
 });
 
 // Interruzione di pagina: un blocco senza testo; il paragrafo che la segue inizia su una pagina nuova
-// (nel Word quel paragrafo ha "Anteponi interruzione di pagina"). Nel foglio si vede come una riga
+// (nel file .docx quel paragrafo ha pageBreakBefore). Nel foglio si vede come una riga
 // tratteggiata con la scritta "Interruzione di pagina"; nell'anteprima non si vede.
 const PageBreak = Node.create({
     name: 'pageBreak',
@@ -256,7 +257,7 @@ const PageBreak = Node.create({
 
     addCommands() {
         return {
-            // Come in Word: il testo dopo il cursore va sulla pagina nuova, e il cursore con lui
+            // Il testo dopo il cursore va sulla pagina nuova, e il cursore con lui
             // (a fine riga si crea un paragrafo vuoto sulla pagina nuova).
             setPageBreak: () => ({ tr, dispatch }) => {
                 if (!dispatch) {
@@ -288,11 +289,11 @@ const PageBreak = Node.create({
     },
 
     addKeyboardShortcuts() {
-        return { 'Mod-Enter': () => this.editor.commands.setPageBreak() }; // Ctrl+Invio, come in Word
+        return { 'Mod-Enter': () => this.editor.commands.setPageBreak() }; // Ctrl+Invio
     },
 });
 
-// Sovrascrittura, come il tasto Ins di Word: con la modalità accesa, ogni carattere scritto
+// Sovrascrittura (tasto Ins): con la modalità accesa, ogni carattere scritto
 // sostituisce quello a destra del cursore (per esempio un "5" prende il posto di un "-" e la riga
 // della tabulatura non si allunga). Vale solo scrivendo senza selezione e dentro lo stesso paragrafo:
 // in fondo alla riga, o con del testo selezionato, si scrive come sempre.
@@ -418,7 +419,7 @@ const Overwrite = Extension.create({
 // Tasto Tab nel foglio. Invece di passare al campo successivo del form, porta il cursore alla
 // "fermata" successiva: la prima colonna multipla di TAB_SIZE (contando i caratteri dall'inizio della
 // riga). Si usano spazi e non il carattere di tabulazione: con un font a larghezza fissa gli spazi
-// restano allineati uguali sullo schermo e nel Word, mentre le tabulazioni del Word cadono altrove.
+// restano allineati uguali sullo schermo e nel file .docx, mentre le tabulazioni del .docx cadono altrove.
 // - Scrittura normale: inserisce gli spazi che servono (con del testo selezionato, lo sostituisce).
 // - Sovrascrittura accesa: non cambia il testo, sposta solo il cursore a destra; se la riga finisce
 //   prima, la allunga con spazi.
@@ -520,7 +521,7 @@ function textColor(value) {
     return toHex(rgb);
 }
 
-// Evidenziatore: Word ammette solo la sua tavolozza, quindi si prende il colore più vicino.
+// Evidenziatore: il formato .docx ammette solo una tavolozza fissa, quindi si prende il colore più vicino.
 // Sfondi bianchi o troppo lontani da ogni colore (es. lo sfondo di una pagina) vengono ignorati.
 function highlightColor(value, palette) {
     const rgb = toRgb(value);
@@ -550,7 +551,7 @@ if (element) {
         .filter(Boolean);
 
     // Evidenziatore che riconosce, oltre a <mark>, anche gli sfondi colorati del testo incollato
-    // (Word usa "background" e "mso-highlight", le pagine web "background-color").
+    // (il testo copiato da un documento .docx usa "background" e "mso-highlight", le pagine web "background-color").
     const PastedHighlight = Highlight.extend({
         parseHTML() {
             const fromStyle = (value) => {
@@ -581,7 +582,7 @@ if (element) {
     }
 
     // Sistema la formattazione dei pezzi di testo incollati: colore del testo in #RRGGBB,
-    // evidenziatore nel colore più vicino della tavolozza di Word, font e dimensione puliti.
+    // evidenziatore nel colore più vicino della tavolozza del formato .docx, font e dimensione puliti.
     function cleanPasted(fragment) {
         const nodes = [];
 
@@ -620,7 +621,7 @@ if (element) {
 
     // Dopo ogni modifica si misurano i blocchi del foglio e si inseriscono gli "spazi" che portano
     // alla pagina successiva i paragrafi che non ci stanno più. Gli spazi sono decorazioni:
-    // si vedono, ma non fanno parte del documento (né del JSON né del Word).
+    // si vedono, ma non fanno parte del documento (né del JSON né del file .docx).
     const paper = element.closest('.tab-paper');
     const pagesLayer = paper.querySelector('.tab-paper-pages');
     const pagesKey = new PluginKey('tabPages');

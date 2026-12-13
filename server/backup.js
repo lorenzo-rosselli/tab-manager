@@ -10,7 +10,7 @@
 |
 | Le copie del database si fanno con "VACUUM INTO" di SQLite: una copia coerente anche se l'app è
 | aperta e sta scrivendo, a differenza di una semplice copia del file.
-| Lo ZIP si crea con la libreria fflate (la stessa che la libreria "docx" usa per i file Word).
+| Lo ZIP si crea con la libreria fflate (la stessa che la libreria "docx" usa per i file .docx).
 */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
