@@ -169,6 +169,39 @@
 }
 
 /*
+| Pagina di stampa di un brano (/songs/:id/print, pulsante "Stampa"): solo il foglio, senza le pagine
+| disegnate dallo script. Le pagine le fa il browser: A4 come il file .docx. La pagina di stampa non ha
+| margini (margin: 0), così il browser non ha spazio per intestazione e piè di pagina (titolo, data,
+| indirizzo 127.0.0.1…) e non li stampa; i 2 cm di margine li dà il foglio con il suo padding, che
+| box-decoration-break: clone ripete in cima e in fondo a ogni pagina (zona utile 17 cm, come nel
+| file .docx). Un paragrafo non si spezza tra due pagine (una riga
+| di tabulatura resta intera) e dopo un'interruzione di pagina si va a pagina nuova. Colori ed
+| evidenziatori si stampano anche con "Grafica di sfondo" spenta nella finestra di stampa.
+*/
+@page {
+    size: A4;
+    margin: 0;
+}
+
+.tab-print {
+    box-sizing: border-box;
+    width: 21cm;
+    padding: 2cm;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.tab-print > p {
+    break-inside: avoid;
+}
+
+.tab-print > .tab-page-break + * {
+    break-before: page;
+}
+
+/*
 | Note della Release nella finestra dopo un aggiornamento: HTML generato dal Markdown scritto su
 | GitHub (titoli, paragrafi, elenchi, link, codice). Il reset di Tailwind toglie gli stili di
 | base, qui si rimettono quelli che servono.

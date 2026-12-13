@@ -72,6 +72,18 @@ export function deleteButton(song) {
 </div>`;
 }
 
+/*
+| Pulsante "Stampa": resources/js/app.js carica la pagina di stampa del brano (printPage) in un
+| riquadro invisibile e apre la finestra di stampa del browser, senza lasciare la pagina in cui si è.
+*/
+export function printButton(song, classes = iconLink) {
+    return html`
+<button type="button" data-print="/songs/${song.id}/print" title="Stampa" aria-label="Stampa"
+        class="cursor-pointer ${classes}">
+    ${icon('printer')}
+</button>`;
+}
+
 const chevron = (direction) => icon(direction === 'asc' ? 'chevron-up' : 'chevron-down');
 
 /*
@@ -146,6 +158,7 @@ export function indexPage({ songs, search, sortParam, columns }) {
                                        class="rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white">
                                         ${icon('download')}
                                     </a>
+                                    ${printButton(song, 'rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white')}
                                     ${deleteButton(song)}
                                 </div>
                             </td>
@@ -216,6 +229,7 @@ export function showPage(song) {
                class="rounded-md bg-amber-500 p-2 text-black hover:bg-amber-400">
                 ${icon('download')}
             </a>
+            ${printButton(song)}
             ${deleteButton(song)}
         </div>
     </div>
@@ -228,6 +242,28 @@ export function showPage(song) {
     </div>
 
     ${vite('resources/js/tab-pages.js')}`;
+}
+
+/*
+| Pagina di stampa di un brano: solo il foglio, senza l'intestazione e la struttura comune.
+| Non si apre da sola: il pulsante "Stampa" la carica in un riquadro invisibile e la stampa
+| (resources/js/app.js). Le pagine le fa il browser con le regole di stampa di app.css (.tab-print):
+| A4 con margini di 2 cm, come il file .docx. Il titolo "Artista - Titolo" è anche il nome
+| proposto salvando in PDF.
+*/
+export function printPage(song) {
+    return html`<!DOCTYPE html>
+<html lang="it" class="scheme-light">
+<head>
+    <meta charset="utf-8">
+    <title>${song.artist} - ${song.title}</title>
+    ${vite('resources/css/app.css')}
+</head>
+<body class="bg-white">
+    <div class="tab-sheet tab-print">${raw(toHtml(song.tab))}</div>
+</body>
+</html>
+`;
 }
 
 // Pagina "non trovata" (brano inesistente o indirizzo sbagliato) e pagina di errore.

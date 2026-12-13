@@ -32,6 +32,10 @@
 | Se è aperta la finestra di conferma dell'eliminazione, Esc chiude solo quella.
 | Nel form Esc non fa uscire (si perderebbero le modifiche): chiude solo le tavolozze (resources/js/tab-editor.js).
 |
+| Stampa (pulsanti data-print, nella Libreria e nell'anteprima): carica la pagina di stampa del brano
+| in un riquadro invisibile e, quando è pronta, apre la finestra di stampa del browser per quella
+| pagina. Si resta sulla pagina in cui si è.
+|
 | Finestra "Tab-Manager aggiornato...": la pagina la contiene solo dopo un aggiornamento automatico
 | (server/views/updates.js) e qui si apre da sola. I link delle note si aprono in un'altra
 | finestra, così quella dell'app resta su Tab Manager.
@@ -313,6 +317,33 @@ if (notesDialog && notesButton) {
         }
     });
 }
+
+// Stampa di un brano: la pagina di stampa (/songs/:id/print) si carica in un <iframe> largo zero, fuori
+// dalla vista; quando è caricata (con i font) si apre la finestra di stampa per quel riquadro. Il
+// riquadro resta fino alla stampa successiva, che lo sostituisce.
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-print]');
+    if (!button) {
+        return;
+    }
+
+    document.getElementById('print-frame')?.remove();
+
+    const frame = document.createElement('iframe');
+    frame.id = 'print-frame';
+    frame.title = 'Stampa';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    frame.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0;';
+    frame.addEventListener('load', async () => {
+        const page = frame.contentWindow;
+        await page.document.fonts?.ready;
+        page.focus();
+        page.print();
+    }, { once: true });
+    frame.src = button.dataset.print;
+    document.body.append(frame);
+});
 
 // Ctrl+S (Cmd+S su Mac) non deve mai aprire la finestra "Salva con nome" del browser, in nessuna pagina.
 // Nelle pagine del form il tasto salva il brano (vedi resources/js/tab-editor.js).
