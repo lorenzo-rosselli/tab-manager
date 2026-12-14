@@ -374,10 +374,6 @@ export function formPage({ song, old, errors }) {
 
         <input type="hidden" id="tab" name="tab" value="${tabJson}">
 
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Il foglio è il file .docx che scaricherai: stessa pagina A4, stessi margini, stessa formattazione.
-            La formattazione si applica al testo selezionato.
-        </p>
         ${error(errors, 'tab')}
         ${error(errors, 'show_band')}
         ${error(errors, 'show_instrument')}
