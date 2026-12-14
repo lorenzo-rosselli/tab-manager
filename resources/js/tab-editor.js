@@ -32,6 +32,9 @@
 |   restano allineate; Backspace rimette un trattino al posto del carattere cancellato e la barra
 |   spaziatrice scrive un trattino invece dello spazio.
 |   La scelta resta salvata nel browser (localStorage).
+| - Una riga = un paragrafo: gli "a capo" del testo incollato (per esempio da una pagina web) o dei brani
+|   salvati prima diventano righe separate, e Maiuscolo+Invio va a capo come Invio (estensione
+|   OneLinePerParagraph). Così la selezione a colonna funziona su qualsiasi testo.
 | - Righe vuote: hanno anche loro un font e una dimensione (come il segno di paragrafo nel formato .docx), così
 |   cambiando la dimensione di più righe cambia anche l'altezza di quelle vuote (estensione EmptyLineFont).
 | - Selezione a colonna (Alt + trascinamento, trascinamento con la rotella o pulsante nella barra):
@@ -83,6 +86,66 @@ const AutoLine = Extension.create({
                 },
             },
         }];
+    },
+});
+
+/* ---------------- Una riga = un paragrafo ---------------- */
+
+// Ogni riga del foglio deve essere un paragrafo: la selezione a colonna (e il calcolo di riga e
+// colonna) conta i caratteri dall'inizio del paragrafo. Il testo copiato da una pagina web porta
+// spesso degli "a capo" (<br>) dentro lo stesso paragrafo: qui ogni a capo diventa una riga nuova,
+// con lo stesso allineamento; se la riga nuova è vuota, prende font e dimensione dell'a capo.
+// Vale per tutto ciò che entra nel foglio (incolla, trascinamento...) e per i brani già salvati
+// con degli a capo, appena si aprono (vedi "Brani salvati con degli a capo" più sotto).
+// Maiuscolo+Invio va a capo come Invio.
+function splitHardBreaks(tr) {
+    const breaks = [];
+
+    tr.doc.descendants((node, pos) => {
+        if (node.type.name === 'hardBreak') {
+            breaks.push({ node, pos });
+        }
+
+        return node.isBlock; // dentro i paragrafi sì, dentro il testo no
+    });
+
+    // Dal fondo verso l'inizio: le posizioni degli a capo precedenti non cambiano.
+    breaks.reverse().forEach(({ node, pos }) => {
+        const paragraph = tr.doc.resolve(pos).parent;
+        if (paragraph.type.name !== 'paragraph') {
+            return;
+        }
+
+        const format = lineFormat(node.marks.find((mark) => mark.type.name === 'textStyle')?.attrs);
+        const attrs = { textAlign: paragraph.attrs.textAlign, ...(format ?? lineFormat(paragraph.attrs)) };
+
+        tr.delete(pos, pos + 1).split(pos, 1, [{ type: paragraph.type, attrs }]);
+    });
+
+    return breaks.length > 0;
+}
+
+const OneLinePerParagraph = Extension.create({
+    name: 'oneLinePerParagraph',
+    priority: 200, // prima dell'a capo di StarterKit (Maiuscolo+Invio)
+
+    addKeyboardShortcuts() {
+        return { 'Shift-Enter': () => this.editor.commands.keyboardShortcut('Enter') };
+    },
+
+    addProseMirrorPlugins() {
+        return [new Plugin({
+            key: new PluginKey('oneLinePerParagraph'),
+
+            appendTransaction(transactions, oldState, newState) {
+                if (!transactions.some((transaction) => transaction.docChanged)) {
+                    return null;
+                }
+                const tr = newState.tr;
+
+                return splitHardBreaks(tr) ? tr : null;
+            },
+        })];
     },
 });
 
@@ -712,7 +775,7 @@ if (element) {
     const editor = new Editor({
         element,
         extensions: [
-            // Solo ciò che serve: paragrafi, a capo, grassetto, corsivo, sottolineato, annulla/ripeti.
+            // Solo ciò che serve: paragrafi, a capo (letti e trasformati in righe), grassetto, corsivo, sottolineato, annulla/ripeti.
             StarterKit.configure({
                 blockquote: false,
                 bulletList: false,
@@ -731,6 +794,7 @@ if (element) {
             PastedHighlight.configure({ multicolor: true }),                        // evidenziatore a più colori
             TextAlign.configure({ types: ['paragraph'], alignments: ['left', 'center', 'right'] }),
             AutoLine,
+            OneLinePerParagraph,
             PageBreak,
             Overwrite,
             ColumnSelect,
@@ -1034,6 +1098,16 @@ if (element) {
 
     ['title', 'artist', 'band'].forEach((name) => fields[name].addEventListener('input', syncAutoLines));
     [fields.instrument, fields.showInstrument, fields.showBand].forEach((field) => field.addEventListener('change', syncAutoLines));
+
+    /* ---------------- Brani salvati con degli a capo ---------------- */
+
+    // Si sistemano qui (vedi OneLinePerParagraph), fuori dalla cronologia di Annulla: dopo la preparazione
+    // della barra (che si aggiorna a ogni transazione) e prima della "fotografia" del form qui sotto, così
+    // non contano come una modifica. Non in onCreate: Tiptap lo chiama più tardi, a fotografia già presa.
+    const openingTr = editor.state.tr;
+    if (splitHardBreaks(openingTr)) {
+        editor.view.dispatch(openingTr.setMeta('addToHistory', false));
+    }
 
     /* ---------------- Annulla con modifiche non salvate ---------------- */
 

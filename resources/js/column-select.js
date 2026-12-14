@@ -26,8 +26,8 @@
 |   formattazione: con INS acceso sostituiscono i caratteri che trovano, spento li spostano a destra.
 |   Incollando altro testo mentre è selezionato un blocco, succede lo stesso con le sue righe;
 | - la barra di formattazione (font, dimensione, G/C/S, colori) vale solo per il blocco;
-| - le righe più corte della colonna scelta vengono allungate con "-" quando si scrive o si incolla
-|   (la tabulatura resta allineata);
+| - le righe più corte della colonna scelta vengono allungate quando si scrive o si incolla: con INS
+|   acceso con "-" (la tabulatura resta allineata), spento con spazi;
 | - Esc, Invio, Tab, le frecce e un clic normale tornano al cursore normale.
 */
 
@@ -185,14 +185,15 @@ function charWidth(node) {
     return canvas.measureText('-').width || 9.6;
 }
 
-// Allunga la riga con trattini fino alla colonna indicata (se è più corta).
-function padTo(tr, line, col) {
+// Allunga la riga fino alla colonna indicata (se è più corta): con la sovrascrittura (INS) accesa
+// con trattini, così la tabulatura resta allineata; spenta con spazi.
+function padTo(tr, line, col, overwrite) {
     const node = tr.doc.nodeAt(line);
     const size = node.content.size;
 
     if (size < col) {
         const schema = tr.doc.type.schema;
-        tr.insert(line + 1 + size, schema.text('-'.repeat(col - size), lineEndMarks(schema, node)));
+        tr.insert(line + 1 + size, schema.text((overwrite ? '-' : ' ').repeat(col - size), lineEndMarks(schema, node)));
     }
 }
 
@@ -252,7 +253,7 @@ function writeText(view, text, overwrite) {
     }
 
     eachLine(tr, selection, (line) => {
-        padTo(tr, line, selection.left);
+        padTo(tr, line, selection.left, overwrite);
         const start = line + 1;
         const size = tr.doc.nodeAt(line).content.size;
         const from = start + selection.left;
@@ -403,7 +404,7 @@ function pasteLines(view, lines, overwrite) {
             }
         }
 
-        padTo(tr, line, left);
+        padTo(tr, line, left, overwrite);
         const start = line + 1;
         const size = tr.doc.nodeAt(line).content.size;
         const from = start + left;
