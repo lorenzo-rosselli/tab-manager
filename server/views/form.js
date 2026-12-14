@@ -7,6 +7,8 @@
 | - old: i campi inviati, se la validazione non è riuscita (si mostrano di nuovo quelli, non i valori
 |   salvati); null altrimenti;
 | - errors: un messaggio per ogni campo sbagliato, mostrato sotto il campo.
+|   Con degli errori il form ha l'attributo data-unsaved: quello che contiene non è ancora salvato, e
+|   resources/js/tab-editor.js lo tratta come modificato (conferma di Annulla e del browser).
 |
 | In cima c'è la riga con il titolo della pagina e, a destra, i pulsanti Salva e Annulla. Annulla
 | porta a un indirizzo fisso: la Libreria per un brano nuovo, l'anteprima per un brano in modifica
@@ -138,6 +140,7 @@ const SHORTCUTS = [
     [['Ctrl+Z'], 'Annulla l\'ultima modifica al foglio'],
     [['Ctrl+Y', 'Ctrl+Maiuscolo+Z'], 'Ripeti la modifica annullata'],
     [['Ctrl+B', 'Ctrl+I', 'Ctrl+U'], 'Grassetto, corsivo, sottolineato'],
+    [['Ctrl+Maiuscolo+H'], 'Evidenzia in giallo (o toglie l\'evidenziatore)'],
     [['Ctrl+Maiuscolo+L', 'E', 'R'], 'Allinea a sinistra, al centro, a destra'],
     [['Tab'], 'Sposta il testo alla colonna successiva multipla di 4 (con INS acceso sposta solo il cursore)'],
     [['Maiuscolo+Tab'], 'Esce dal foglio e torna al campo precedente'],
@@ -222,7 +225,7 @@ export function formPage({ song, old, errors }) {
     const currentStrings = String(value('strings', song?.strings ?? defaultStrings(currentInstrument)) ?? '');
 
     return html`
-    <form method="POST" action="${action}">
+    <form method="POST" action="${action}"${Object.keys(errors ?? {}).length ? html` data-unsaved` : ''}>
         ${!isNew && html`<input type="hidden" name="_method" value="PUT">`}
         ${header(title, submitLabel, cancelUrl)}
 

@@ -91,6 +91,7 @@ export function findSong(id) {
 |   Lo strumento è salvato come "bass"/"guitar"/...: si cercano gli strumenti il cui nome italiano
 |   contiene il testo e si filtra sui loro valori ("basso", "chit", "accordi"; "voce" trova sia la
 |   voce sia voce + accordi);
+|   "%", "_" e "\" sono caratteri come gli altri: in LIKE si fanno precedere da "\" (ESCAPE '\');
 | - sorts: { colonna: 'asc' | 'desc' } nell'ordine di priorità. Senza ordinamenti: dal brano
 |   aggiornato più di recente.
 */
@@ -99,8 +100,8 @@ export function listSongs({ search = '', sorts = {} } = {}) {
     const params = [];
 
     if (search !== '') {
-        const like = `%${search}%`;
-        const conditions = ['"title" LIKE ?', '"artist" LIKE ?', '"band" LIKE ?'];
+        const like = `%${search.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+        const conditions = ['"title" LIKE ? ESCAPE \'\\\'', '"artist" LIKE ? ESCAPE \'\\\'', '"band" LIKE ? ESCAPE \'\\\''];
         params.push(like, like, like);
         const needle = search.toLocaleLowerCase('it');
         const instruments = INSTRUMENTS

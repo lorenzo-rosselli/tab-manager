@@ -19,7 +19,12 @@
 |   Anche font e dimensione vengono puliti ("10.0pt" → "10pt", virgolette tolte).
 | - Le tavolozze dei colori si chiudono cliccando fuori o con Esc. Esc non fa uscire dal form,
 |   così non si perdono le modifiche per sbaglio.
-| - Annulla con modifiche non salvate: prima di uscire chiede conferma (finestra #discard-changes).
+| - Annulla con modifiche non salvate: prima di uscire chiede conferma (finestra #discard-changes); dopo un
+|   errore di validazione il form conta sempre come modificato. Uscendo in un altro modo (finestra chiusa,
+|   Indietro, file trascinato sulla pagina) chiede conferma il browser (beforeunload).
+| - Salvataggio: un solo invio del form (Ctrl+S due volte di fila non crea due brani).
+| - Home e Fine (anche con Maiuscolo e con Ctrl) li gestisce l'editor (estensione LineKeys).
+| - Ctrl+Maiuscolo+H: evidenziatore giallo. Testo incollato: solo i font e le dimensioni della barra.
 | - Pagine: il foglio è mostrato su pagine A4 separate come nel file .docx (calcolo in resources/js/tab-pages.js).
 |   L'interruzione di pagina (pulsante nella barra o Ctrl+Invio) fa iniziare su una pagina nuova
 |   il paragrafo che la segue, anche nel file .docx.
@@ -482,6 +487,61 @@ const Overwrite = Extension.create({
     },
 });
 
+// Home e Fine (anche con Maiuscolo per selezionare, e con Ctrl per l'inizio e la fine del foglio).
+// Li gestisce l'editor invece del browser: il browser sposta il cursore nella pagina e l'editor lo legge
+// solo un attimo dopo, quindi un tasto premuto subito dopo aver scritto andava perso (il cursore
+// restava dov'era). Come nel browser, Home e Fine vanno all'inizio e alla fine della riga che si vede
+// (in una riga lunga che va a capo da sola, del pezzo in cui si trova il cursore).
+function lineEdge(view, dir) {
+    const { $head } = view.state.selection;
+    if (!$head.parent.isTextblock) {
+        return null;
+    }
+    const start = $head.start();
+    const end = $head.end();
+    const dom = view.nodeDOM($head.before());
+    if (!(dom instanceof HTMLElement)) {
+        return dir < 0 ? start : end;
+    }
+
+    const caret = view.coordsAtPos($head.pos, $head.pos === end ? -1 : 1);
+    const box = dom.getBoundingClientRect();
+    const found = view.posAtCoords({ left: dir < 0 ? box.left + 1 : box.right - 1, top: (caret.top + caret.bottom) / 2 });
+    const pos = found ? found.pos : (dir < 0 ? start : end);
+
+    return Math.min(end, Math.max(start, pos));
+}
+
+const LineKeys = Extension.create({
+    name: 'lineKeys',
+
+    addKeyboardShortcuts() {
+        const move = (pos, extend) => {
+            const { state, view } = this.editor;
+            if (pos === null) {
+                return false;
+            }
+            const anchor = extend ? state.selection.anchor : pos;
+            view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, anchor, pos)).scrollIntoView());
+
+            return true;
+        };
+        const edge = (dir) => lineEdge(this.editor.view, dir);
+        const docEdge = (dir) => (dir < 0 ? Selection.atStart(this.editor.state.doc) : Selection.atEnd(this.editor.state.doc)).head;
+
+        return {
+            Home: () => move(edge(-1), false),
+            End: () => move(edge(1), false),
+            'Shift-Home': () => move(edge(-1), true),
+            'Shift-End': () => move(edge(1), true),
+            'Mod-Home': () => move(docEdge(-1), false),
+            'Mod-End': () => move(docEdge(1), false),
+            'Shift-Mod-Home': () => move(docEdge(-1), true),
+            'Shift-Mod-End': () => move(docEdge(1), true),
+        };
+    },
+});
+
 // Tasto Tab nel foglio. Invece di passare al campo successivo del form, porta il cursore alla
 // "fermata" successiva: la prima colonna multipla di TAB_SIZE (contando i caratteri dall'inizio della
 // riga). Si usano spazi e non il carattere di tabulazione: con un font a larghezza fissa gli spazi
@@ -619,6 +679,12 @@ if (element) {
     // Evidenziatore che riconosce, oltre a <mark>, anche gli sfondi colorati del testo incollato
     // (il testo copiato da un documento .docx usa "background" e "mso-highlight", le pagine web "background-color").
     const PastedHighlight = Highlight.extend({
+        // Ctrl+Maiuscolo+H: evidenzia in giallo (o toglie l'evidenziatore). Quello di Tiptap metterebbe un
+        // evidenziatore senza colore, giallo nel foglio ma ignorato dai file e dall'anteprima.
+        addKeyboardShortcuts() {
+            return { 'Mod-Shift-h': () => this.editor.commands.toggleHighlight({ color: '#FFFF00' }) };
+        },
+
         parseHTML() {
             const fromStyle = (value) => {
                 // "background" può contenere più valori (es. "yellow none repeat"): basta il primo colore.
@@ -635,16 +701,29 @@ if (element) {
         },
     });
 
-    // Font incollato: '"Courier New", monospace' → 'Courier New' (il primo, senza virgolette).
-    const cleanFont = (value) => String(value ?? '').split(',')[0].replace(/['"]+/g, '').trim() || null;
+    // Font e dimensioni ammessi: quelli dei menu della barra (FONTS e FONT_SIZES del server). Il testo incollato
+    // può averne altri, che i file e l'anteprima ignorerebbero: così il foglio resta uguale al file.
+    const allowedFonts = [...document.getElementById('tab-font').options].map((option) => option.value);
+    const allowedSizes = [...document.getElementById('tab-size').options].map((option) => Number(option.value));
 
-    // Dimensione incollata: "10.0pt" → "10pt", "16px" → "12pt" (1 px = 0,75 pt).
+    // Font incollato: il primo della lista che è tra quelli ammessi, scritto come nel menu
+    // ('"courier new", monospace' → 'Courier New'); nessuno (null = Lucida Console, quello predefinito) se non ce n'è.
+    function cleanFont(value) {
+        const names = String(value ?? '').split(',').map((name) => name.replace(/['"]+/g, '').trim().toLowerCase());
+
+        return names.map((name) => allowedFonts.find((font) => font.toLowerCase() === name)).find(Boolean) ?? null;
+    }
+
+    // Dimensione incollata: la più vicina tra quelle ammesse ("10.0pt" → "10pt", "16px" = 12 pt → "12pt",
+    // "13pt" → "12pt", "72pt" → "20pt"; a metà strada vince la più piccola).
     function cleanSize(value) {
         const match = String(value ?? '').trim().match(/^([\d.]+)\s*(pt|px)$/i);
         if (!match) return null;
         const points = parseFloat(match[1]) * (match[2].toLowerCase() === 'px' ? 0.75 : 1);
+        if (!(points > 0)) return null;
+        const size = allowedSizes.reduce((best, item) => (Math.abs(item - points) < Math.abs(best - points) ? item : best));
 
-        return points > 0 ? `${Math.round(points)}pt` : null;
+        return `${size}pt`;
     }
 
     // Sistema la formattazione dei pezzi di testo incollati: colore del testo in #RRGGBB,
@@ -802,6 +881,7 @@ if (element) {
             Overwrite,
             ColumnSelect,
             TabKey,
+            LineKeys,
             EmptyLineFont,
             Pagination,
         ],
@@ -1136,14 +1216,41 @@ if (element) {
         editor.getJSON(),
     ]);
     const initialState = formState(); // presa qui, dopo la preparazione del form (es. corde proposte)
+    // Pagina tornata per un errore di validazione (data-unsaved): quello che contiene non è ancora
+    // salvato, quindi vale come modificata anche se non si tocca niente.
+    const unsavedOnOpen = form.hasAttribute('data-unsaved');
+    const isChanged = () => unsavedOnOpen || formState() !== initialState;
     const cancelLink = document.getElementById('form-cancel');
     const discardDialog = document.getElementById('discard-changes');
+    let leaving = false; // si esce apposta: salvando o con "Esci senza salvare"
 
     // Annulla: se qualcosa è cambiato, invece di uscire apre la finestra di conferma.
     cancelLink?.addEventListener('click', (event) => {
-        if (discardDialog && formState() !== initialState) {
+        if (discardDialog && isChanged()) {
             event.preventDefault();
             discardDialog.showPopover();
+        }
+    });
+    discardDialog?.querySelector('a')?.addEventListener('click', () => {
+        leaving = true;
+    });
+    form.addEventListener('submit', () => {
+        leaving = true;
+    });
+
+    // Uscita in un altro modo con modifiche non salvate (finestra chiusa, Alt+Freccia sinistra, tasto
+    // "indietro" del mouse, un file trascinato sulla pagina...): il browser chiede conferma con la sua
+    // finestra. Il browser la mostra solo se nella pagina si è già cliccato o scritto qualcosa.
+    window.addEventListener('beforeunload', (event) => {
+        if (!leaving && isChanged()) {
+            event.preventDefault();
+            event.returnValue = ''; // per i browser che non guardano preventDefault
+        }
+    });
+    // Tornando alla pagina con Indietro (dalla cache del browser) si può uscire di nuovo normalmente.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            leaving = false;
         }
     });
 
@@ -1156,6 +1263,23 @@ if (element) {
 const saveButton = document.getElementById('form-save');
 
 if (saveButton) {
+    // Un solo invio: Ctrl+S premuto due volte di fila (o tenuto premuto), oppure Salva e poi Ctrl+S,
+    // creerebbero due brani uguali. Dopo il primo invio gli altri si ignorano finché la pagina non cambia;
+    // tornando alla pagina con Indietro (dalla cache del browser) si può salvare di nuovo.
+    let submitted = false;
+    saveButton.form.addEventListener('submit', (event) => {
+        if (submitted) {
+            event.preventDefault();
+            return;
+        }
+        submitted = true;
+    });
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            submitted = false;
+        }
+    });
+
     window.addEventListener('keydown', (event) => {
         if (event.key.toLowerCase() !== 's' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
             return;
