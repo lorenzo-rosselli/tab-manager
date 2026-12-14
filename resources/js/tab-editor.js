@@ -40,6 +40,9 @@
 | - Selezione a colonna (Alt + trascinamento, trascinamento con la rotella o pulsante nella barra):
 |   seleziona un rettangolo di caratteri su più righe, per scrivere, cancellare, copiare, incollare e
 |   formattare a colonna (vedi resources/js/column-select.js).
+| - Icona "i" accanto all'etichetta "Tabulatura": apre la finestra "Info pulsanti del foglio", con le
+|   scorciatoie da tastiera e la spiegazione di interruzione di pagina, tabulatura vuota, sovrascrittura e
+|   selezione a colonna.
 | - Tasto Tab: nel foglio non passa al campo successivo ma sposta il testo in orizzontale fino alla
 |   colonna successiva multipla di 4, aggiungendo spazi (con la sovrascrittura accesa sposta solo il
 |   cursore). Maiuscolo+Tab fa come sempre: esce dal foglio verso il campo precedente.
@@ -1098,6 +1101,20 @@ if (element) {
 
     ['title', 'artist', 'band'].forEach((name) => fields[name].addEventListener('input', syncAutoLines));
     [fields.instrument, fields.showInstrument, fields.showBand].forEach((field) => field.addEventListener('change', syncAutoLines));
+
+    /* ---------------- Finestra "Info pulsanti del foglio" ---------------- */
+
+    // Come "Info aggiornamenti": si chiude con la X, con Esc (lo fa il <dialog>) o cliccando fuori.
+    const helpDialog = document.getElementById('tab-help-dialog');
+
+    document.getElementById('tab-help')?.addEventListener('click', () => helpDialog.showModal());
+    helpDialog?.querySelector('[data-close]').addEventListener('click', () => helpDialog.close());
+    // Il <dialog> non ha margini interni: un clic che arriva proprio a lui è sullo sfondo, fuori dal riquadro.
+    helpDialog?.addEventListener('click', (event) => {
+        if (event.target === helpDialog) {
+            helpDialog.close();
+        }
+    });
 
     /* ---------------- Brani salvati con degli a capo ---------------- */
 

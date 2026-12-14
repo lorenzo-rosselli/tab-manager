@@ -21,6 +21,7 @@
 | - gli ultimi pulsanti della barra inseriscono un'interruzione di pagina (anche con Ctrl+Invio) e,
 |   se è scelto il numero di corde, una tabulatura vuota in fondo al foglio; "INS" accende e spegne
 |   la sovrascrittura (anche con il tasto Ins); l'ultimo accende e spegne la selezione a colonna.
+| Accanto all'etichetta "Tabulatura" l'icona "i" apre la finestra che spiega questi ultimi quattro pulsanti.
 | L'editor (Tiptap) è in resources/js/tab-editor.js e scrive il documento nel campo nascosto "tab".
 */
 
@@ -106,6 +107,99 @@ function palette(name, label, none, colors, barId) {
                             </div>
                         </div>
                     </details>`;
+}
+
+/*
+| Finestra "Info pulsanti" (icona "i" accanto all'etichetta "Tabulatura"): in cima l'elenco
+| delle scorciatoie da tastiera della pagina e del foglio, poi i pulsanti aggiunti apposta per le
+| tabulature, nell'ordine della barra, dall'interruzione di pagina alla selezione a colonna. È un
+| <dialog> come "Info aggiornamenti" (server/views/updates.js): si apre con showModal()
+| (resources/js/tab-editor.js) e si chiude con la X, con Esc o cliccando fuori.
+*/
+const HELP_ICON = 'flex size-8 shrink-0 items-center justify-center rounded bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200';
+
+function helpItem(iconHtml, name, items) {
+    return html`
+        <section class="py-5 first:pt-0 last:pb-0">
+            <h3 class="mb-2 flex items-center gap-3 font-semibold">
+                <span class="${HELP_ICON}" aria-hidden="true">${iconHtml}</span>
+                ${name}
+            </h3>
+            <ul class="ml-11 space-y-1 text-sm text-gray-700 dark:text-gray-300">
+                ${items.map((item) => html`<li>${item}</li>`)}
+            </ul>
+        </section>`;
+}
+
+// Scorciatoie da tastiera della pagina e del foglio, in cima alla finestra: tasti (uno o più, separati
+// da "/") e cosa fanno.
+const SHORTCUTS = [
+    [['Ctrl+S'], 'Salva il brano'],
+    [['Ctrl+Z'], 'Annulla l\'ultima modifica al foglio'],
+    [['Ctrl+Y', 'Ctrl+Maiuscolo+Z'], 'Ripeti la modifica annullata'],
+    [['Ctrl+B', 'Ctrl+I', 'Ctrl+U'], 'Grassetto, corsivo, sottolineato'],
+    [['Ctrl+Maiuscolo+L', 'E', 'R'], 'Allinea a sinistra, al centro, a destra'],
+    [['Tab'], 'Sposta il testo alla colonna successiva multipla di 4 (con INS acceso sposta solo il cursore)'],
+    [['Maiuscolo+Tab'], 'Esce dal foglio e torna al campo precedente'],
+    [['Maiuscolo+Invio'], 'Va a capo come Invio'],
+    [['Ctrl+Invio'], 'Interruzione di pagina'],
+    [['Ins'], 'Accende e spegne la sovrascrittura'],
+    [['Alt+trascina', 'Rotella+trascina'], 'Selezione a colonna (anche con il pulsante spento)'],
+    [['Maiuscolo+Alt+frecce'], 'Selezione a colonna dalla tastiera'],
+    [['Esc'], 'Chiude tavolozze e finestre e riporta al cursore normale; non esce dal form'],
+];
+// Riga dell'elenco delle scorciatoie: separata da quella sopra da una linea (la prima no).
+const ROW = 'border-t border-gray-200 py-1.5 dark:border-gray-700 [&:nth-child(-n+2)]:border-t-0 [&:nth-child(-n+2)]:pt-0';
+const KEY = 'rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100';
+
+function shortcutsSection() {
+    return html`
+        <section class="py-5 first:pt-0 last:pb-0">
+            <h3 class="mb-2 font-semibold">Scorciatoie da tastiera</h3>
+            <dl class="grid grid-cols-[auto_1fr] text-sm text-gray-700 dark:text-gray-300">
+                ${SHORTCUTS.map(([keys, text]) => html`
+                <dt class="${ROW} whitespace-nowrap pr-4">${keys.map((key, index) => html`${index > 0 ? ' / ' : ''}<kbd class="${KEY}">${key}</kbd>`)}</dt>
+                <dd class="${ROW}">${text}</dd>`)}
+            </dl>
+        </section>`;
+}
+
+function toolbarHelpDialog() {
+    return html`
+<dialog id="tab-help-dialog" aria-labelledby="tab-help-title"
+        class="m-auto w-full max-w-2xl rounded-lg border border-gray-200 bg-white p-0 text-gray-900 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+    <div class="flex max-h-[80vh] flex-col p-6">
+        <div class="mb-4 flex items-center justify-between gap-4">
+            <h2 id="tab-help-title" class="text-lg font-semibold">Info pulsanti</h2>
+            <button type="button" data-close title="Chiudi" aria-label="Chiudi"
+                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                ${icon('x-mark')}
+            </button>
+        </div>
+
+        <div class="-mr-2 min-h-0 divide-y divide-gray-200 overflow-y-auto pr-2 dark:divide-gray-700">
+            ${helpItem(icon('page-break'), 'Interruzione di pagina', [
+                'Fa iniziare su una pagina nuova il testo che segue il cursore: vale anche nella stampa e nei file .pdf e .docx. Nel foglio è una riga tratteggiata grigia: si seleziona e si cancella come un carattere.',
+                'Scorciatoia: Ctrl+Invio.',
+            ])}
+            ${helpItem(icon('tab-staff'), 'Inserisci tabulatura vuota', [
+                'Aggiunge in fondo al foglio una riga per corda, dalla più acuta alla più grave, lasciando una riga vuota dal testo sopra. Il numero di corde varia in base al campo "Corde" dello strumento selezionato.',
+                'Se lo strumento non ha corde (per esempio la voce) il pulsante è spento.',
+            ])}
+            ${helpItem(html`<span class="text-xs font-semibold leading-none">INS</span>`, 'Sovrascrittura', [
+                'Quando è acceso: ogni carattere scritto sostituisce quello a destra del cursore invece di spingerlo avanti, la riga non si allunga e la tabulatura resta allineata.',
+                'Comportamenti speciali: Backspace mette un "-" al posto del carattere cancellato e la barra spaziatrice scrive "-".',
+                'Scorciatoia: tasto Ins.',
+            ])}
+            ${helpItem(icon('column-select'), 'Selezione a colonna', [
+                'Quando è acceso: trascinando con il mouse si seleziona un rettangolo di caratteri su più righe, per esempio una battuta su tutte le corde. Genera un cursore su tutte le righe del blocco (un cursore per riga). Backspace e Canc cancellano il blocco; copia, taglia e incolla lavorano a colonna. Esc, un clic, Invio, Tab o le frecce riportano al cursore normale.',
+                'Comportamenti speciali: usato in combinazione con il tasto INS, Backspace e la barra spaziatrice eseguono i loro comportamenti speciali su tutte le righe del blocco.',
+                'Scorciatoie sempre funzionanti: trascina tenendo premuto Alt+clic sinistro, trascina con la rotella premuta oppure usa Maiuscolo+Alt+frecce.',
+            ])}
+            ${shortcutsSection()}
+        </div>
+    </div>
+</dialog>`;
 }
 
 export function formPage({ song, old, errors }) {
@@ -197,7 +291,14 @@ export function formPage({ song, old, errors }) {
     </div>
 
     <div>
-        <span class="mb-1 block text-sm font-medium" id="tab-label">Tabulatura</span>
+        <div class="mb-1 flex items-center gap-1">
+            <span class="block text-sm font-medium" id="tab-label">Tabulatura</span>
+            <button type="button" id="tab-help" title="Info pulsanti" aria-label="Info pulsanti"
+                    class="cursor-pointer rounded p-0.5 text-gray-500 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white *:size-4">
+                ${icon('information-circle')}
+            </button>
+        </div>
+        ${toolbarHelpDialog()}
 
         <div class="rounded-md border border-gray-300 dark:border-gray-700">
             <div id="tab-toolbar" role="toolbar" aria-labelledby="tab-label"
