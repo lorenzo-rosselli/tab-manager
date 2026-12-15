@@ -25,7 +25,9 @@
 |   trascinato sulla pagina non viene aperto.
 | - Salvataggio: un solo invio del form (Ctrl+S due volte di fila non crea due brani).
 | - Home e Fine (anche con Maiuscolo e con Ctrl) li gestisce l'editor (estensione LineKeys).
-| - Ctrl+Maiuscolo+H: evidenziatore giallo. Testo incollato: solo i font e le dimensioni della barra.
+| - Scorciatoie di formattazione disattivate (estensione NoFormatKeys): Ctrl+B/I/U, Ctrl+Maiuscolo+H,
+|   Ctrl+Maiuscolo+L/E/R e Maiuscolo+Invio non fanno niente; la formattazione si sceglie dalla barra.
+|   Testo incollato: solo i font e le dimensioni della barra.
 | - Pagine: il foglio è mostrato su pagine A4 separate come nel file .docx (calcolo in resources/js/tab-pages.js).
 |   L'interruzione di pagina (pulsante nella barra o Ctrl+Invio) fa iniziare su una pagina nuova
 |   il paragrafo che la segue, anche nel file .docx.
@@ -39,7 +41,7 @@
 |   spaziatrice scrive un trattino invece dello spazio.
 |   La scelta resta salvata nel browser (localStorage).
 | - Una riga = un paragrafo: gli "a capo" del testo incollato (per esempio da una pagina web) o dei brani
-|   salvati prima diventano righe separate, e Maiuscolo+Invio va a capo come Invio (estensione
+|   salvati prima diventano righe separate (estensione
 |   OneLinePerParagraph). Così la selezione a colonna funziona su qualsiasi testo.
 | - Righe vuote: hanno anche loro un font e una dimensione (come il segno di paragrafo nel formato .docx), così
 |   cambiando la dimensione di più righe cambia anche l'altezza di quelle vuote (estensione EmptyLineFont).
@@ -106,7 +108,6 @@ const AutoLine = Extension.create({
 // con lo stesso allineamento; se la riga nuova è vuota, prende font e dimensione dell'a capo.
 // Vale per tutto ciò che entra nel foglio (incolla, trascinamento...) e per i brani già salvati
 // con degli a capo, appena si aprono (vedi "Brani salvati con degli a capo" più sotto).
-// Maiuscolo+Invio va a capo come Invio.
 function splitHardBreaks(tr) {
     const breaks = [];
 
@@ -134,13 +135,24 @@ function splitHardBreaks(tr) {
     return breaks.length > 0;
 }
 
-const OneLinePerParagraph = Extension.create({
-    name: 'oneLinePerParagraph',
-    priority: 200, // prima dell'a capo di StarterKit (Maiuscolo+Invio)
+/* ---------------- Scorciatoie di formattazione disattivate ---------------- */
+
+// Ctrl+B / Ctrl+I / Ctrl+U (anche con Maiuscolo), Ctrl+Maiuscolo+H / L / E e Maiuscolo+Invio non fanno niente:
+// la formattazione si sceglie solo dalla barra. I tasti vengono "consumati" (return true), così non agiscono
+// né l'editor né il browser (per esempio Ctrl+U, che aprirebbe il sorgente della pagina). Ctrl+Maiuscolo+R
+// non è qui: resta il tasto Ricarica del browser (le scorciatoie dell'allineamento sono tolte da TextAlign).
+const NoFormatKeys = Extension.create({
+    name: 'noFormatKeys',
+    priority: 1000, // prima delle scorciatoie di grassetto, corsivo, sottolineato, evidenziatore e a capo
 
     addKeyboardShortcuts() {
-        return { 'Shift-Enter': () => this.editor.commands.keyboardShortcut('Enter') };
+        const keys = ['Mod-b', 'Mod-B', 'Mod-i', 'Mod-I', 'Mod-u', 'Mod-U', 'Mod-Shift-h', 'Mod-Shift-l', 'Mod-Shift-e', 'Shift-Enter'];
+        return Object.fromEntries(keys.map((key) => [key, () => true]));
     },
+});
+
+const OneLinePerParagraph = Extension.create({
+    name: 'oneLinePerParagraph',
 
     addProseMirrorPlugins() {
         return [new Plugin({
@@ -680,10 +692,9 @@ if (element) {
     // Evidenziatore che riconosce, oltre a <mark>, anche gli sfondi colorati del testo incollato
     // (il testo copiato da un documento .docx usa "background" e "mso-highlight", le pagine web "background-color").
     const PastedHighlight = Highlight.extend({
-        // Ctrl+Maiuscolo+H: evidenzia in giallo (o toglie l'evidenziatore). Quello di Tiptap metterebbe un
-        // evidenziatore senza colore, giallo nel foglio ma ignorato dai file e dall'anteprima.
+        // Nessuna scorciatoia (Ctrl+Maiuscolo+H è disattivata, vedi NoFormatKeys).
         addKeyboardShortcuts() {
-            return { 'Mod-Shift-h': () => this.editor.commands.toggleHighlight({ color: '#FFFF00' }) };
+            return {};
         },
 
         parseHTML() {
@@ -875,8 +886,10 @@ if (element) {
             }),
             TextStyleKit.configure({ backgroundColor: false, lineHeight: false }), // font, dimensione, colore
             PastedHighlight.configure({ multicolor: true }),                        // evidenziatore a più colori
-            TextAlign.configure({ types: ['paragraph'], alignments: ['left', 'center', 'right'] }),
+            // Senza le scorciatoie Ctrl+Maiuscolo+L / E / R (vedi NoFormatKeys).
+            TextAlign.extend({ addKeyboardShortcuts: () => ({}) }).configure({ types: ['paragraph'], alignments: ['left', 'center', 'right'] }),
             AutoLine,
+            NoFormatKeys,
             OneLinePerParagraph,
             PageBreak,
             Overwrite,
