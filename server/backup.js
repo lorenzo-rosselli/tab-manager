@@ -79,18 +79,18 @@ function readme(songs, date) {
         `Tab Manager - backup del ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} alle ${pad(date.getHours())}:${pad(date.getMinutes())}`,
         '',
         'Contenuto:',
-        `- cartella Brani: i ${songs} brani dell'archivio in formato docx, da aprire o stampare anche senza Tab Manager;`,
+        `- cartella Brani: i ${songs} brani dell'archivio in formato .docx;`,
         "- database.sqlite: l'archivio completo di Tab Manager, con tutta la formattazione.",
         '',
-        'Per ripristinare i brani in Tab Manager: menu Opzioni (ingranaggio) > Ripristina backup, e scegli questo ZIP.',
+        'Per ripristinare i brani in Tab Manager: menu Opzioni > Ripristina backup, e scegli questo ZIP.',
         '',
-        'Oppure, a mano (anche su un altro computer):',
+        'Oppure, a mano (per esempio se passi a un altro computer):',
         '1. chiudi Tab Manager;',
         "2. apri la cartella Documenti\\Tab Manager (se non c'è, installa prima Tab Manager e aprilo una volta);",
         "3. copia qui il file database.sqlite di questo backup, al posto di quello che c'è già;",
         '4. riapri Tab Manager.',
         '',
-        'I .docx servono per leggere e stampare: Tab Manager non li sa rileggere. Per ripristinare serve database.sqlite.',
+        'Tab Manager non sa leggere file .docx. Per ripristinare serve database.sqlite.',
     ];
     return lines.join('\r\n') + '\r\n';
 }

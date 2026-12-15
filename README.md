@@ -44,7 +44,7 @@ I brani sono salvati nella cartella **`Documenti\Tab Manager`**, fuori dalla car
 **Ripristinare un backup**: menu **Opzioni** → **Ripristina backup**, e scegli lo ZIP scaricato oppure una copia automatica (`.sqlite`) della cartella `Documenti\Tab Manager\Backup`. Dopo la conferma i brani attuali vengono sostituiti da quelli del backup; prima l'app fa comunque una copia di quelli attuali.
 
 **Ripristinare a mano** (per esempio se passi a un altro computer):
-1. installa Tab Manager;
+1. chiudi Tab Manager;
 2. apri `Documenti\Tab Manager`
 3. copia lì il file `database.sqlite` del backup al posto di quello presente (una copia automatica della cartella `Backup` va rinominata in `database.sqlite`);
 4. riavvia Tab Manager.

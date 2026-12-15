@@ -52,7 +52,7 @@ L'archivio è indipendente dall'app: si può cancellare, riscaricare, aggiornare
 - **Backup da scaricare**: menu Opzioni → **"Scarica backup"** (vedi `04-pagine.md`, "Menu Opzioni"). Scarica `Tab Manager backup AAAA-MM-GG HH-MM.zip` con:
   - `Brani/Artista - Titolo.docx`: tutti i brani (per artista e titolo), come il download del singolo brano; con artista e titolo uguali si aggiunge " (2)", " (3)"…;
   - `database.sqlite`: l'archivio completo;
-  - `LEGGIMI.txt`: contenuto e istruzioni di ripristino (a capo di Windows).
+  - `LEGGIMI.txt`: contenuto e istruzioni di ripristino.
   
   I `.docx` servono per leggere e stampare (l'app non li sa rileggere); per ripristinare serve `database.sqlite`. Lo ZIP si crea in memoria con la libreria **fflate** (la stessa che la libreria `docx` usa per i file .docx), con i nomi dei file in UTF-8.
 - **Copie coerenti**: le copie del database si fanno con `VACUUM INTO` di SQLite, corrette anche se l'app sta scrivendo (una semplice copia del file potrebbe prenderne una versione a metà).
