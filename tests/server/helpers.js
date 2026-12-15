@@ -14,12 +14,24 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { after } from 'node:test';
 
 export const tempDir = mkdtempSync(path.join(tmpdir(), 'tab-manager-test-'));
 process.env.DB_DATABASE = path.join(tempDir, 'database.sqlite');
 process.env.PORT = String(20000 + Math.floor(Math.random() * 30000));
 
-process.on('exit', () => rmSync(tempDir, { recursive: true, force: true }));
+// Alla fine di tutti i test del file: prima si chiude l'archivio di prova (Windows non lascia cancellare un
+// file aperto), poi si cancella la cartella temporanea. Se non si riesce (per esempio un antivirus che sta
+// leggendo il file) resta solo un avviso: l'esito dei test non cambia.
+after(async () => {
+    const { closeDb } = await import('../../server/db.js');
+    closeDb();
+    try {
+        rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (error) {
+        console.warn(`Cartella temporanea dei test non cancellata (${error.code}): ${tempDir}`);
+    }
+});
 
 /* ---------------- Fogli (documenti Tiptap) ---------------- */
 
