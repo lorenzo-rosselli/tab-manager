@@ -20,7 +20,7 @@ const BUTTON = 'cursor-pointer rounded-md px-4 py-2 text-sm font-medium';
 export function restoreDialog() {
     return html`
 <dialog id="restore-dialog" aria-labelledby="restore-dialog-title" data-url="/backup/restore"
-        class="m-auto w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 text-gray-900 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+        class="m-auto w-full max-w-md rounded-lg border panel p-6 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:backdrop:bg-black/60">
     <h2 id="restore-dialog-title" class="mb-4 text-lg font-semibold">Ripristina backup</h2>
     <input type="file" accept=".zip,.sqlite" hidden data-file-input>
 
@@ -34,7 +34,7 @@ export function restoreDialog() {
         </p>
         <div class="flex justify-end gap-2">
             <button type="button" data-close
-                    class="${BUTTON} text-gray-700 hover:bg-gray-200 dark:text-gray-200 dark:hover:bg-gray-700">
+                    class="${BUTTON} text-gray-700 dark:text-gray-200 hover:bg-panel-hover">
                 Annulla
             </button>
             <button type="button" data-restore autofocus
@@ -46,7 +46,7 @@ export function restoreDialog() {
 
     <div data-state="restoring" hidden>
         <p class="mb-5 text-sm text-gray-600 dark:text-gray-300">Ripristino del backup in corso…</p>
-        <div class="progress-bar bg-gray-200 dark:bg-gray-700"></div>
+        <div class="progress-bar bg-panel-hover"></div>
     </div>
 
     <div data-state="error" hidden>

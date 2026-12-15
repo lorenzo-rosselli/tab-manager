@@ -9,6 +9,32 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Colori dei pannelli (vedi la classe "panel" qui sotto): valori del tema chiaro. */
+    --color-panel: var(--color-gray-50);
+    --color-panel-line: var(--color-gray-200);
+    --color-panel-hover: var(--color-gray-200);
+    --color-panel-text: var(--color-gray-900);
+}
+
+/*
+| Pannelli: menu a tendina, finestre di dialogo e modali. Il colore è deciso solo qui: la classe "panel"
+| dà sfondo, colore del bordo e del testo; dentro un pannello bg-panel-hover colora il passaggio del mouse
+| (e le etichette dei tasti e le barre di avanzamento), border-panel-line / divide-panel-line le linee.
+| Lo sfondo si stacca dalla pagina: nel tema chiaro gray-50, appena più scuro del bianco; nel tema scuro
+| gray-700, più chiaro di gray-800 della tabella.
+*/
+.dark {
+    --color-panel: var(--color-gray-700);
+    --color-panel-line: var(--color-gray-600);
+    --color-panel-hover: var(--color-gray-600);
+    --color-panel-text: var(--color-gray-100);
+}
+
+@utility panel {
+    background-color: var(--color-panel);
+    border-color: var(--color-panel-line);
+    color: var(--color-panel-text);
 }
 
 /*

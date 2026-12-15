@@ -299,7 +299,7 @@ if (notesDialog && notesButton) {
             result.releases.forEach((release, index) => {
                 if (index > 0) {
                     const separator = document.createElement('hr');
-                    separator.className = 'my-6 border-gray-200 dark:border-gray-700';
+                    separator.className = 'my-6 border-panel-line';
                     list.append(separator);
                 }
                 list.append(releaseElement(release));

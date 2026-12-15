@@ -15,6 +15,8 @@
 | ("la pagina precedente", dopo un errore di validazione, sarebbe il form stesso). Se ci sono
 | modifiche non salvate, Annulla non esce subito: resources/js/tab-editor.js apre la finestra di
 | conferma "discard-changes" (API Popover di HTML, come la conferma dell'eliminazione).
+| Con modifiche non salvate, anche Indietro (Alt+Freccia sinistra, tasto "indietro" del mouse) apre
+| "discard-changes", e Ricarica (F5, Ctrl+R) apre la finestra "reload-page" (vedi resources/js/tab-editor.js).
 |
 | Il foglio è esattamente il file .docx che verrà scaricato:
 | - in alto la barra di formattazione: agisce sul testo selezionato (font, dimensione,
@@ -61,8 +63,8 @@ function header(title, submitLabel, cancelUrl) {
     </div>
 </div>
 
-<div id="discard-changes" popover role="alertdialog" aria-labelledby="discard-changes-title"
-     class="m-auto h-fit w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 text-left text-gray-900 shadow-xl backdrop:bg-black/40 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+<div id="discard-changes" popover role="alertdialog" aria-labelledby="discard-changes-title" tabindex="-1"
+     class="outline-none m-auto h-fit w-full max-w-md rounded-lg border panel p-6 text-left shadow-xl backdrop:bg-black/40 dark:backdrop:bg-black/60">
     <h2 id="discard-changes-title" class="mb-2 text-lg font-semibold">Uscire senza salvare?</h2>
     <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
         Le modifiche non salvate andranno perse.
@@ -71,13 +73,33 @@ function header(title, submitLabel, cancelUrl) {
     <div class="flex justify-end gap-2">
         <button type="button" popovertarget="discard-changes" popovertargetaction="hide"
                 title="Continua a modificare" aria-label="Continua a modificare"
-                class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
             ${icon('pencil')}
         </button>
         <a href="${cancelUrl}" title="Esci senza salvare" aria-label="Esci senza salvare"
            class="rounded-md bg-red-700 p-2 text-white hover:bg-red-800">
             ${icon('x-mark')}
         </a>
+    </div>
+</div>
+
+<div id="reload-page" popover role="alertdialog" aria-labelledby="reload-page-title" tabindex="-1"
+     class="outline-none m-auto h-fit w-full max-w-md rounded-lg border panel p-6 text-left shadow-xl backdrop:bg-black/40 dark:backdrop:bg-black/60">
+    <h2 id="reload-page-title" class="mb-2 text-lg font-semibold">Ricaricare la pagina?</h2>
+    <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
+        Le modifiche apportate potrebbero andare perse.
+    </p>
+
+    <div class="flex justify-end gap-2">
+        <button type="button" popovertarget="reload-page" popovertargetaction="hide"
+                title="Continua a modificare" aria-label="Continua a modificare"
+                class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
+            ${icon('pencil')}
+        </button>
+        <button type="button" data-reload title="Ricarica" aria-label="Ricarica"
+                class="cursor-pointer rounded-md bg-red-700 p-2 text-white hover:bg-red-800">
+            ${icon('arrow-path')}
+        </button>
     </div>
 </div>`;
 }
@@ -94,9 +116,9 @@ function palette(name, label, none, colors, barId) {
                                 : html`<span class="*:size-4" aria-hidden="true">${icon('highlighter')}</span>`}
                             <span id="${barId}" class="h-1 w-5 rounded-sm border border-gray-600" aria-hidden="true"></span>
                         </summary>
-                        <div class="absolute left-0 top-full z-20 mt-1 w-44 rounded-md border border-gray-200 bg-white p-2 shadow-xl dark:border-gray-700 dark:bg-gray-800">
+                        <div class="absolute left-0 top-full z-20 mt-1 w-44 rounded-md border panel p-2 shadow-xl">
                             <button type="button" data-palette="${name}" data-value=""
-                                    class="mb-2 flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-sm text-gray-900 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700">
+                                    class="mb-2 flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-panel-hover">
                                 <span class="size-4 rounded-sm border border-gray-500 ${name === 'color' ? 'bg-black' : 'bg-white'}"></span>
                                 ${none}
                             </button>
@@ -118,7 +140,7 @@ function palette(name, label, none, colors, barId) {
 | <dialog> come "Info aggiornamenti" (server/views/updates.js): si apre con showModal()
 | (resources/js/tab-editor.js) e si chiude con la X, con Esc o cliccando fuori.
 */
-const HELP_ICON = 'flex size-8 shrink-0 items-center justify-center rounded bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200';
+const HELP_ICON = 'flex size-8 shrink-0 items-center justify-center rounded bg-panel-hover text-gray-700 dark:text-gray-200';
 
 function helpItem(iconHtml, name, items) {
     return html`
@@ -152,8 +174,8 @@ const SHORTCUTS = [
     [['Esc'], 'Chiude tavolozze e finestre e riporta al cursore normale; non esce dal form'],
 ];
 // Riga dell'elenco delle scorciatoie: separata da quella sopra da una linea (la prima no).
-const ROW = 'border-t border-gray-200 py-1.5 dark:border-gray-700 [&:nth-child(-n+2)]:border-t-0 [&:nth-child(-n+2)]:pt-0';
-const KEY = 'rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100';
+const ROW = 'border-t border-panel-line py-1.5 [&:nth-child(-n+2)]:border-t-0 [&:nth-child(-n+2)]:pt-0';
+const KEY = 'rounded border border-gray-300 bg-panel-hover px-1.5 py-0.5 font-mono text-xs text-gray-800 dark:border-gray-500 dark:text-gray-100';
 
 function shortcutsSection() {
     return html`
@@ -170,17 +192,17 @@ function shortcutsSection() {
 function toolbarHelpDialog() {
     return html`
 <dialog id="tab-help-dialog" aria-labelledby="tab-help-title"
-        class="m-auto w-full max-w-2xl rounded-lg border border-gray-200 bg-white p-0 text-gray-900 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+        class="m-auto w-full max-w-2xl rounded-lg border panel p-0 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:backdrop:bg-black/60">
     <div class="flex max-h-[80vh] flex-col p-6">
         <div class="mb-4 flex items-center justify-between gap-4">
             <h2 id="tab-help-title" class="text-lg font-semibold">Info pulsanti</h2>
             <button type="button" data-close title="Chiudi" aria-label="Chiudi"
-                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
                 ${icon('x-mark')}
             </button>
         </div>
 
-        <div class="-mr-2 min-h-0 divide-y divide-gray-200 overflow-y-auto pr-2 dark:divide-gray-700">
+        <div class="-mr-2 min-h-0 divide-y divide-panel-line overflow-y-auto pr-2">
             ${helpItem(icon('page-break'), 'Interruzione di pagina', [
                 'Fa iniziare su una pagina nuova il testo che segue il cursore: vale anche nella stampa e nei file .pdf e .docx. Nel foglio è una riga tratteggiata grigia: si seleziona e si cancella come un carattere.',
                 'Scorciatoia: Ctrl+Invio.',

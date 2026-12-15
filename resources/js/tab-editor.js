@@ -20,8 +20,9 @@
 | - Le tavolozze dei colori si chiudono cliccando fuori o con Esc. Esc non fa uscire dal form,
 |   così non si perdono le modifiche per sbaglio.
 | - Annulla con modifiche non salvate: prima di uscire chiede conferma (finestra #discard-changes); dopo un
-|   errore di validazione il form conta sempre come modificato. Uscendo in un altro modo (finestra chiusa,
-|   Indietro, file trascinato sulla pagina) chiede conferma il browser (beforeunload).
+|   errore di validazione il form conta sempre come modificato. Indietro apre la stessa finestra, Ricarica
+|   (F5, Ctrl+R) la finestra #reload-page; chiudendo la finestra dell'app chiede conferma il browser (beforeunload). Un file
+|   trascinato sulla pagina non viene aperto.
 | - Salvataggio: un solo invio del form (Ctrl+S due volte di fila non crea due brani).
 | - Home e Fine (anche con Maiuscolo e con Ctrl) li gestisce l'editor (estensione LineKeys).
 | - Ctrl+Maiuscolo+H: evidenziatore giallo. Testo incollato: solo i font e le dimensioni della barra.
@@ -1238,9 +1239,95 @@ if (element) {
         leaving = true;
     });
 
-    // Uscita in un altro modo con modifiche non salvate (finestra chiusa, Alt+Freccia sinistra, tasto
-    // "indietro" del mouse, un file trascinato sulla pagina...): il browser chiede conferma con la sua
-    // finestra. Il browser la mostra solo se nella pagina si è già cliccato o scritto qualcosa.
+    // Indietro (Alt+Freccia sinistra, tasto "indietro" del mouse): il browser non lascia intercettarlo
+    // direttamente, quindi appena aperta la pagina si aggiunge alla cronologia un passo "di guardia" con lo
+    // stesso indirizzo. Indietro torna dalla guardia al form senza lasciare la pagina (evento popstate): senza
+    // modifiche si va alla pagina di prima del form; con modifiche si rimette la guardia e si apre la finestra
+    // di Annulla (#discard-changes), dove "Esci senza salvare" torna indietro nella cronologia invece di
+    // aprire l'indirizzo di Annulla.
+    // Ricaricando la pagina (F5) si riparte dalla guardia, e dietro resta il passo del form di prima:
+    // "depth" conta questi passi in più, così Indietro arriva sempre alla pagina di prima con un solo clic.
+    const depth = history.state?.tabGuard ? (history.state.depth ?? 0) + 1 : 0;
+    const guard = () => history.pushState({ tabGuard: true, depth }, '');
+    history.replaceState({ tabForm: true, depth }, '');
+    guard();
+
+    // Le finestre aperte da Indietro o Ricarica prendono il focus (la finestra, non un pulsante, così non
+    // compare il contorno): con il foglio attivo, Esc lo userebbe il foglio e la finestra non si chiuderebbe.
+    // Chiusa la finestra senza uscire, il cursore torna nel foglio se era lì.
+    const openDialog = (dialog) => {
+        if (dialog.matches(':popover-open')) {
+            return;
+        }
+        const backToSheet = editor.view.hasFocus();
+        dialog.showPopover();
+        dialog.focus({ preventScroll: true });
+        const onToggle = (event) => {
+            if (event.newState !== 'closed') {
+                return;
+            }
+            dialog.removeEventListener('toggle', onToggle);
+            if (backToSheet && !leaving) {
+                editor.view.focus();
+            }
+        };
+        dialog.addEventListener('toggle', onToggle);
+    };
+    let backPending = false; // la finestra di Annulla è stata aperta da Indietro
+    window.addEventListener('popstate', () => {
+        if (leaving) {
+            return;
+        }
+        if (isChanged()) {
+            guard();
+            backPending = true;
+            openDialog(discardDialog);
+        } else {
+            leaving = true;
+            history.go(-(depth + 1));
+        }
+    });
+    discardDialog.addEventListener('toggle', (event) => {
+        if (event.newState === 'closed') {
+            backPending = false;
+        }
+    });
+    discardDialog.querySelector('a').addEventListener('click', (event) => {
+        if (backPending) {
+            event.preventDefault();
+            history.go(-(depth + 2)); // la guardia, il form (e i suoi passi rimasti da un F5) e si arriva prima
+        }
+    });
+
+    // Ricarica (F5, Ctrl+R, anche con Maiuscolo o Ctrl+F5): con modifiche, invece di ricaricare si apre la
+    // finestra #reload-page.
+    const reloadDialog = document.getElementById('reload-page');
+    window.addEventListener('keydown', (event) => {
+        const reload = event.key === 'F5' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r' && !event.altKey);
+        if (!reload || leaving || !isChanged()) {
+            return;
+        }
+        event.preventDefault();
+        openDialog(reloadDialog);
+    }, true);
+    reloadDialog.querySelector('[data-reload]').addEventListener('click', () => {
+        leaving = true;
+        window.location.reload();
+    });
+
+    // Un file trascinato sulla pagina non viene aperto (il browser lascerebbe il form per mostrarlo).
+    // Il testo trascinato nel foglio funziona come sempre.
+    const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes('Files');
+    ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (event) => {
+        if (hasFiles(event)) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'none';
+        }
+    }, true));
+
+    // Chiudendo la finestra dell'app (X, Alt+F4, Ctrl+W) con modifiche non salvate chiede conferma il
+    // browser, con la sua finestra: le pagine non possono sostituirla. La mostra solo se nella pagina si
+    // è già cliccato o scritto qualcosa.
     window.addEventListener('beforeunload', (event) => {
         if (!leaving && isChanged()) {
             event.preventDefault();

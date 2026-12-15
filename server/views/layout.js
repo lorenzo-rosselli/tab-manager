@@ -61,42 +61,42 @@ export function layout(page, content) {
                         ${icon('cog')}
                     </summary>
 
-                    <div class="absolute right-0 top-full z-20 mt-2 w-64 rounded-lg border border-gray-200 bg-white p-2 text-gray-900 shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                    <div class="absolute right-0 top-full z-20 mt-2 w-64 rounded-lg border panel p-2 shadow-lg">
                         <div class="flex items-center justify-between px-2 py-1.5">
                             <span id="theme-label" class="text-sm font-medium">Tema:</span>
                             <button type="button" id="theme-toggle" data-sync-url="/theme/sync" role="switch" aria-checked="${dark ? 'true' : 'false'}"
                                     title="Tema scuro" aria-label="Tema scuro"
-                                    class="relative h-8 w-16 cursor-pointer rounded-full border border-gray-300 bg-gray-200 shadow-inner transition-colors dark:border-gray-600 dark:bg-gray-700">
+                                    class="relative h-8 w-16 cursor-pointer rounded-full border border-gray-300 bg-gray-200 shadow-inner transition-colors dark:border-gray-500 dark:bg-gray-600">
                                 <span class="absolute top-1/2 left-2 -translate-y-1/2 text-amber-500 *:size-4 dark:opacity-0">${icon('sun')}</span>
                                 <span class="absolute top-1/2 right-2 -translate-y-1/2 text-amber-400 opacity-0 *:size-4 *:fill-current dark:opacity-100">${icon('moon')}</span>
                                 <span class="absolute top-0.5 left-0.5 size-6 translate-x-8 rounded-full bg-white shadow-md transition-transform dark:translate-x-0 dark:bg-gray-200"></span>
                             </button>
                         </div>
 
-                        <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
+                        <div class="my-1 border-t border-panel-line"></div>
 
                         <a href="/backup" id="download-backup"
-                           class="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                           class="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-panel-hover">
                             ${icon('archive-box')}
                             Scarica backup
                         </a>
 
                         <button type="button" id="restore-backup"
-                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-panel-hover">
                             ${icon('archive-box-arrow-up')}
                             Ripristina backup
                         </button>
 
-                        <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
+                        <div class="my-1 border-t border-panel-line"></div>
 
                         <button type="button" id="release-notes"
-                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-panel-hover">
                             ${icon('information-circle')}
                             Info aggiornamenti
                         </button>
 
                         <button type="button" id="check-updates" data-check-updates
-                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-panel-hover">
                             ${icon('arrow-path')}
                             Cerca aggiornamenti
                         </button>

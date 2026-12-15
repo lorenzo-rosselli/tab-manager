@@ -35,14 +35,14 @@ const okButton = html`<div class="flex justify-end">
 export function updateNotesDialog(notes) {
     return html`
     <div id="update-notes" popover role="dialog" aria-labelledby="update-notes-title"
-         class="m-auto h-fit max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-lg border border-gray-200 bg-white p-6 text-left text-gray-900 shadow-xl backdrop:bg-black/40 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+         class="m-auto h-fit max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-lg border panel p-6 text-left shadow-xl backdrop:bg-black/40 dark:backdrop:bg-black/60">
         <div class="mb-4 flex items-center justify-between gap-4">
             <h2 id="update-notes-title" class="text-lg font-semibold">
                 Tab-Manager aggiornato alla versione ${notes.version}!
             </h2>
             <button type="button" popovertarget="update-notes" popovertargetaction="hide"
                     title="Chiudi" aria-label="Chiudi"
-                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
                 ${icon('x-mark')}
             </button>
         </div>
@@ -57,12 +57,12 @@ export function updateCheckDialog() {
     return html`
 <dialog id="update-dialog" aria-labelledby="update-dialog-title"
         data-check-url="/updates/check" data-install-url="/updates/install"
-        class="m-auto w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 text-gray-900 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+        class="m-auto w-full max-w-md rounded-lg border panel p-6 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:backdrop:bg-black/60">
     <h2 id="update-dialog-title" class="mb-4 text-lg font-semibold">Aggiornamenti</h2>
 
     <div data-state="searching">
         <p class="mb-5 text-sm text-gray-600 dark:text-gray-300">Ricerca degli aggiornamenti in corso…</p>
-        <div class="progress-bar bg-gray-200 dark:bg-gray-700"></div>
+        <div class="progress-bar bg-panel-hover"></div>
     </div>
 
     <div data-state="found" hidden>
@@ -71,7 +71,7 @@ export function updateCheckDialog() {
         </p>
         <div class="flex justify-end gap-2">
             <button type="button" data-close
-                    class="cursor-pointer rounded-md px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 dark:text-gray-200 dark:hover:bg-gray-700">
+                    class="cursor-pointer rounded-md px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-panel-hover">
                 No
             </button>
             <button type="button" data-install autofocus
@@ -105,7 +105,7 @@ export function updateCheckDialog() {
         <p class="mb-5 text-sm text-gray-600 dark:text-gray-300">
             Avvio dell'aggiornamento: Tab Manager si chiuderà e si riaprirà al termine dell'installazione.
         </p>
-        <div class="progress-bar bg-gray-200 dark:bg-gray-700"></div>
+        <div class="progress-bar bg-panel-hover"></div>
     </div>
 
     <div data-state="not-started" hidden>
@@ -120,19 +120,19 @@ export function updateCheckDialog() {
 export function releaseNotesDialog() {
     return html`
 <dialog id="release-notes-dialog" aria-labelledby="release-notes-title" data-url="/updates/notes"
-        class="m-auto w-full max-w-2xl rounded-lg border border-gray-200 bg-white p-0 text-gray-900 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+        class="m-auto w-full max-w-2xl rounded-lg border panel p-0 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:backdrop:bg-black/60">
     <div class="flex max-h-[80vh] flex-col p-6">
         <div class="mb-4 flex items-center justify-between gap-4">
             <h2 id="release-notes-title" class="text-lg font-semibold">Info aggiornamenti</h2>
             <button type="button" data-close title="Chiudi" aria-label="Chiudi"
-                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
                 ${icon('x-mark')}
             </button>
         </div>
 
         <div data-state="loading">
             <p class="mb-5 text-sm text-gray-600 dark:text-gray-300">Caricamento delle note degli aggiornamenti…</p>
-            <div class="progress-bar bg-gray-200 dark:bg-gray-700"></div>
+            <div class="progress-bar bg-panel-hover"></div>
         </div>
 
         <p data-state="error" hidden class="text-sm text-gray-600 dark:text-gray-300">
