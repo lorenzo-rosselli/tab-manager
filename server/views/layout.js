@@ -15,6 +15,7 @@
 
 import { html } from '../html.js';
 import { vite } from '../vite.js';
+import { restoreDialog } from './restore.js';
 import { icon } from './icons.js';
 import { releaseNotesDialog, updateCheckDialog, updateNotesDialog } from './updates.js';
 
@@ -74,6 +75,20 @@ export function layout(page, content) {
 
                         <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
 
+                        <a href="/backup" id="download-backup" title="Backup completo della libreria: brani .docx + database"
+                           class="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                            ${icon('archive-box')}
+                            Scarica backup
+                        </a>
+
+                        <button type="button" id="restore-backup"
+                                class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
+                            ${icon('archive-box-arrow-up')}
+                            Ripristina backup
+                        </button>
+
+                        <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
+
                         <button type="button" id="release-notes"
                                 class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
                             ${icon('information-circle')}
@@ -101,7 +116,7 @@ export function layout(page, content) {
     </main>
 
     ${updateNotes && updateNotesDialog(updateNotes)}
-    ${!formPage && [updateCheckDialog(), releaseNotesDialog()]}
+    ${!formPage && [updateCheckDialog(), releaseNotesDialog(), restoreDialog()]}
 </body>
 </html>
 `;

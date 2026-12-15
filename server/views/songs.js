@@ -115,7 +115,7 @@ export function downloadMenu(song, buttonClasses = iconLink) {
 const chevron = (direction) => icon(direction === 'asc' ? 'chevron-up' : 'chevron-down');
 
 /*
-| Libreria: l'elenco dei brani, con ricerca, ordinamento e backup.
+| Libreria: l'elenco dei brani, con ricerca e ordinamento (il backup è nel menu Opzioni, server/views/layout.js).
 | data: { songs, search, sortParam, columns } (vedi routes.js).
 */
 export function indexPage({ songs, search, sortParam, columns }) {
@@ -212,13 +212,6 @@ export function indexPage({ songs, search, sortParam, columns }) {
                    class="${iconLink}">
                     ${icon('x-mark')}
                 </a>`}
-
-            <span class="mx-1 h-6 w-px bg-gray-300 dark:bg-gray-600" aria-hidden="true"></span>
-            <a href="/backup" title="Scarica backup completo della libreria: brani .docx + database"
-               aria-label="Scarica backup completo della libreria: brani .docx + database"
-               class="${iconLink}">
-                ${icon('archive-box')}
-            </a>
         </form>
     </div>
 

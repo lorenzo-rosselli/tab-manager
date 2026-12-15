@@ -101,6 +101,11 @@ export function createApp() {
         if (req.path.startsWith('/updates/')) {
             return res.status(500).json({ error: 'Errore del server.' });
         }
+        if (req.path === '/backup/restore') {
+            return error.status === 413
+                ? res.status(413).json({ error: 'Il file è troppo grande per essere un backup di Tab Manager.' })
+                : res.status(500).json({ error: 'Errore imprevisto durante il ripristino.' });
+        }
         try {
             return sendPage(req, res, messagePage('Si è verificato un errore', 'Riprova; se succede ancora, chiudi e riapri Tab Manager.'), { code: 500 });
         } catch {

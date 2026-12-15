@@ -12,7 +12,7 @@
 | Windows (GET /theme/sync), così anche quella ha il tema scelto.
 |
 | Menu Opzioni (ingranaggio nell'intestazione, non nel form): contiene l'interruttore del tema,
-| "Info aggiornamenti" e "Cerca aggiornamenti"; si chiude cliccando fuori o con Esc.
+| "Scarica backup", "Ripristina backup", "Info aggiornamenti" e "Cerca aggiornamenti"; si chiude cliccando fuori o con Esc.
 |
 | Aggiornamento disponibile (icona con le frecce nell'intestazione, prima di "Nuovo brano"): c'è solo
 | quando su GitHub è uscita una versione più nuova. Il server la mostra già nella pagina; da qui la
@@ -23,6 +23,10 @@
 | GitHub c'è una Release più nuova (GET /updates/check) e mostra l'esito. Con "Sì" chiede al server
 | di avviare l'aggiornamento (POST /updates/install): il server lascia la richiesta a
 | windows\tab-manager.ps1, che chiude questa finestra dell'app e avvia l'aggiornamento.
+|
+| Ripristina backup (menu Opzioni): sceglie il file (ZIP di "Scarica backup" o .sqlite), chiede conferma
+| nella sua finestra (server/views/restore.js) e lo invia al server (POST /backup/restore), che sostituisce
+| l'archivio dopo averne fatto una copia; poi si va alla Libreria.
 |
 | Info aggiornamenti: apre la sua finestra (server/views/updates.js) e solo allora chiede al
 | server tutte le Release con le note (GET /updates/notes); le scrive dalla più recente, separate
@@ -81,6 +85,10 @@ if (optionsMenu) {
             optionsMenu.open = false;
             optionsMenu.querySelector('summary').focus();
         }
+    });
+    // "Scarica backup": il file arriva e la pagina resta, quindi il menu si chiude da solo.
+    document.getElementById('download-backup')?.addEventListener('click', () => {
+        optionsMenu.open = false;
     });
 }
 
@@ -317,6 +325,83 @@ if (notesDialog && notesButton) {
     notesDialog.addEventListener('click', (event) => {
         if (event.target === notesDialog) {
             notesDialog.close();
+        }
+    });
+}
+
+// Ripristina backup (menu Opzioni): la voce apre la scelta del file; scelto il file si apre la finestra di
+// conferma (server/views/restore.js). "Ripristina" invia il file così com'è (POST /backup/restore); se
+// riesce si va alla Libreria, che mostra il messaggio; altrimenti la finestra dice perché.
+const restoreDialog = document.getElementById('restore-dialog');
+const restoreButton = document.getElementById('restore-backup');
+
+if (restoreDialog && restoreButton) {
+    const fileInput = restoreDialog.querySelector('[data-file-input]');
+    let busy = false; // ripristino in corso: la finestra non si chiude
+    let file = null;
+
+    const show = (name, texts = {}) => {
+        restoreDialog.querySelectorAll('[data-state]').forEach((section) => {
+            section.hidden = section.dataset.state !== name;
+        });
+        const section = restoreDialog.querySelector(`[data-state="${name}"]`);
+        Object.entries(texts).forEach(([key, text]) => {
+            section.querySelectorAll(`[data-${key}]`).forEach((element) => { element.textContent = text; });
+        });
+        if (!restoreDialog.open) {
+            restoreDialog.showModal();
+        }
+        section.querySelector('[autofocus]')?.focus();
+    };
+
+    restoreButton.addEventListener('click', () => {
+        fileInput.value = ''; // così si può scegliere di nuovo lo stesso file
+        fileInput.click();
+    });
+    fileInput.addEventListener('change', () => {
+        file = fileInput.files[0] ?? null;
+        if (file) {
+            show('confirm', { file: file.name });
+        }
+    });
+
+    restoreDialog.addEventListener('cancel', (event) => {
+        if (busy) {
+            event.preventDefault(); // Esc non chiude durante il ripristino
+        }
+    });
+    restoreDialog.querySelectorAll('[data-close]').forEach((button) => {
+        button.addEventListener('click', () => restoreDialog.close());
+    });
+    // Clic sullo sfondo (il <dialog> stesso): chiude, tranne durante il ripristino.
+    restoreDialog.addEventListener('click', (event) => {
+        if (event.target === restoreDialog && !busy) {
+            restoreDialog.close();
+        }
+    });
+
+    restoreDialog.querySelector('[data-restore]').addEventListener('click', async () => {
+        if (!file || busy) {
+            return;
+        }
+        busy = true;
+        show('restoring');
+        try {
+            const response = await fetch(restoreDialog.dataset.url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json' },
+                body: file,
+            });
+            const result = await response.json().catch(() => ({}));
+            if (response.ok && result.redirect) {
+                window.location.href = result.redirect; // la finestra resta "in corso" fino al cambio di pagina
+                return;
+            }
+            busy = false;
+            show('error', { message: result.error ?? 'Il ripristino non è riuscito.' });
+        } catch {
+            busy = false;
+            show('error', { message: 'Il ripristino non è riuscito: Tab Manager non risponde.' });
         }
     });
 }

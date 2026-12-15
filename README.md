@@ -30,14 +30,16 @@ I brani stanno in **`Documenti\Tab Manager\database.sqlite`**, fuori dalla carte
 
 Si tengono le ultime 30.
 
-**Backup da tenere al sicuro**: nella pagina **Libreria** (l'elenco dei brani), pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
+**Backup da tenere al sicuro**: menu **Opzioni** (l'ingranaggio in alto a destra) → **Scarica backup**. Scarica uno ZIP con:
 - tutti i brani in file `.docx`, da aprire e stampare anche senza Tab Manager;
 - il file `database.sqlite`, che serve per il ripristino;
 - un `LEGGIMI.txt` con le istruzioni.
 
 Conserva lo ZIP su una chiavetta, nel cloud o mandalo per email a te stesso.
 
-**Ripristinare i brani** (da un backup, da una copia automatica o su un altro computer):
+**Ripristinare i brani**: menu **Opzioni** (l'ingranaggio) → **Ripristina backup**, e scegli lo ZIP del backup oppure una copia automatica (`.sqlite`) della cartella `Backup`. Dopo la conferma, l'app sostituisce i brani con quelli del backup. Prima fa una copia dell'archivio attuale in `Backup` ("Backup prima del ripristino"), dopo una copia di quello ripristinato ("Backup di ripristino"). Un file sbagliato o danneggiato viene rifiutato e i brani restano come sono.
+
+**Ripristinare a mano** (per esempio se l'app non si apre):
 1. chiudi Tab Manager;
 2. apri `Documenti\Tab Manager` (su un computer nuovo: prima installa Tab Manager e aprilo una volta);
 3. copia lì il `database.sqlite` del backup, al posto di quello che c'è. Se usi una copia automatica della cartella `Backup`, rinominala in `database.sqlite`;
