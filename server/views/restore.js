@@ -30,7 +30,7 @@ export function restoreDialog() {
         </p>
         <p class="${TEXT}">
             Tutti i brani attuali verranno sostituiti da quelli del backup. Prima del ripristino l'archivio
-            attuale viene copiato nella cartella Backup ("Backup prima del ripristino").
+            attuale viene copiato nella cartella Backup ("prima del ripristino").
         </p>
         <div class="flex justify-end gap-2">
             <button type="button" data-close

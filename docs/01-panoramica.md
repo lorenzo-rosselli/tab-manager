@@ -27,7 +27,7 @@ Le specifiche sono divise in sei file nella cartella `docs/`, uno per ogni parte
 L'app **non cerca e non genera** le tabulature da sola. È l'utente che le scrive o le incolla su un **foglio** che è già il documento .docx finale (stessa pagina, stessa formattazione), e l'app lo archivia, lo stampa e lo esporta in .pdf (pronto da stampare o da condividere) e in .docx (da modificare).
 
 ### Obiettivi
-- Essere **snella e leggerissima**: poche pagine, nessun framework JavaScript nelle pagine (solo un editor di testo per il foglio, l'impaginazione del foglio in pagine A4 e poche righe per il tema, le finestre degli aggiornamenti, la stampa e il tasto Esc), nessun servizio esterno.
+- Essere **snella e leggerissima**: poche pagine, nessun framework JavaScript nelle pagine (solo un editor di testo per il foglio, l'impaginazione del foglio in pagine A4 e poche righe per il tema, le finestre degli aggiornamenti, il ripristino del backup, la stampa e il tasto Esc), nessun servizio esterno.
 - **Aprirsi in fretta**: un solo programma (Node.js) fa da server e da archivio; la finestra compare in pochi secondi anche dopo l'accensione del PC, e ogni pagina risponde in pochi millisecondi.
 - Usare un solo utente, sul proprio computer, senza login.
 - Aprirsi come un programma: collegamento sul desktop con la sua icona e finestra dedicata (vedi `02-installazione-e-aggiornamenti.md`, "Avvio come app desktop").
@@ -89,6 +89,7 @@ Quando ricevi queste specifiche:
 - Rispondi in **italiano**.
 - Mantieni l'app **semplice**: non aggiungere librerie o funzioni non previste senza chiedere.
 - **Non gestire commit e push su git**: li fa l'utente quando lo ritiene opportuno.
-- Se una decisione modifica quanto scritto qui, **aggiorna il file delle specifiche che ne parla** (sia nel Project sia nella cartella `docs/`; l'indice è all'inizio di questo file) e il `README.md`, correggendo direttamente il punto interessato: le specifiche e il README descrivono sempre l'app com'è, come se fosse stata progettata così fin dall'inizio, senza la storia delle modifiche.
+- Se una decisione modifica quanto scritto qui, **aggiorna il file delle specifiche che ne parla** (sia nel Project sia nella cartella `docs/`; l'indice è all'inizio di questo file), correggendo direttamente il punto interessato: le specifiche descrivono sempre l'app com'è, come se fosse stata progettata così fin dall'inizio, senza la storia delle modifiche.
+- Il `README.md` è la guida iniziale per chi usa l'app (requisiti, installazione, primi passi, brani e backup, aggiornamento, disinstallazione, problemi frequenti), senza entrare troppo nei particolari. Il README viene aggiornato solo se ci sono cambiamenti relativi agli argomenti che tratta; in caso di nuove funzionalità si valuta di volta in volta se aggiungerle nel README.
 - Il database contiene i brani veri dell'utente: le modifiche all'archivio si fanno con una **migrazione nuova** in fondo all'elenco di `server/db.js` (mai cambiando quelle esistenti, mai ricreando l'archivio da zero).
 - Gli script `.ps1` vanno salvati in UTF-8 con BOM e con a capo CRLF.

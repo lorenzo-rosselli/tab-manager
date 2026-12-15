@@ -1208,11 +1208,11 @@ if (element) {
 
     /* ---------------- Annulla con modifiche non salvate ---------------- */
 
-    // "Fotografia" del form: tutti i campi (tranne il token di sicurezza) e il documento dell'editor.
+    // "Fotografia" del form: tutti i campi (tranne _method e il campo nascosto del foglio) e il documento dell'editor.
     // Il foglio si confronta con getJSON() e non con il campo nascosto, così scrivere e poi annullare
     // con Ctrl+Z non conta come modifica.
     const formState = () => JSON.stringify([
-        [...new FormData(form)].filter(([name]) => !['_token', '_method', 'tab'].includes(name)),
+        [...new FormData(form)].filter(([name]) => !['_method', 'tab'].includes(name)),
         editor.getJSON(),
     ]);
     const initialState = formState(); // presa qui, dopo la preparazione del form (es. corde proposte)

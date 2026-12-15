@@ -23,7 +23,7 @@
 - `database/`: solo un `.gitignore` (qui finirebbe l'archivio se mancasse `DB_DATABASE` nel `.env`);
 - `docs/`: le specifiche tecniche, in sei file (indice in `01-panoramica.md`);
 - `windows/`: gli script per Windows, cioè avvio in finestra dedicata, collegamenti, installazione, aggiornamento automatico e disinstallazione (vedi "Avvio come app desktop");
-- nella cartella principale: `package.json` e `package-lock.json`, `vite.config.js`, `.env.example`, `README.md` (istruzioni per chi installa l'app, mostrate da GitHub), `Installa Tab Manager.cmd` (il file da cliccare per installare o aggiornare), `Disinstalla Tab Manager.cmd` (il file da cliccare per disinstallare) e il collegamento `Tab Manager.lnk` (creato dall'installazione, non su git).
+- nella cartella principale: `package.json` e `package-lock.json`, `vite.config.js`, `.env.example`, `README.md` (la guida iniziale per chi usa l'app, mostrata da GitHub: vedi `01-panoramica.md`, "Istruzioni per l'assistente"), `Installa Tab Manager.cmd` (il file da cliccare per installare o aggiornare), `Disinstalla Tab Manager.cmd` (il file da cliccare per disinstallare) e il collegamento `Tab Manager.lnk` (creato dall'installazione, non su git).
 
 ### Note sull'ambiente
 - **Smart App Control** blocca i programmi non firmati (anche un `.exe` costruito da noi). Node.js e Microsoft Edge sono firmati: l'app usa solo loro, più gli script di Windows (file locali sbloccati).
@@ -53,7 +53,7 @@ Su un computer senza l'ambiente di sviluppo l'app si installa con un doppio clic
 `windows\setup.ps1` (installazione **e** aggiornamento: si può rilanciare quando si vuole):
 - se la cartella dell'app è dentro OneDrive (`%OneDrive%`, `%OneDriveConsumer%` o `%OneDriveCommercial%`) avvisa in giallo di spostarla fuori, per esempio in `C:\TabManager`, e prosegue (il `README.md` consiglia di estrarre lo ZIP fuori da OneDrive);
 - toglie il segno di Internet ai file dell'app (`Unblock-File`), nel caso lo ZIP non fosse stato sbloccato;
-- **Node.js**: se manca o è più vecchio della **22.13**, lo aggiorna (`winget upgrade OpenJS.NodeJS.LTS`) o lo installa (`winget install --id OpenJS.NodeJS.LTS`; Windows chiede una conferma); se dopo non c'è ancora una versione adatta si ferma e rimanda a https://nodejs.org. Prima di controllare rilegge il PATH (i programmi appena installati lo cambiano);
+- **Node.js**: se manca o è più vecchio della **22.13**, lo aggiorna (`winget upgrade --id OpenJS.NodeJS.LTS`) o lo installa (`winget install --id OpenJS.NodeJS.LTS`; Windows chiede una conferma); se dopo non c'è ancora una versione adatta si ferma e rimanda a https://nodejs.org. Prima di controllare rilegge il PATH (i programmi appena installati lo cambiano);
 - **`.env`**: solo se non esiste, lo crea copiando `.env.example`;
 - **archivio dei brani** in **`Documenti\Tab Manager\database.sqlite`** (cartella Documenti da `[Environment]::GetFolderPath('MyDocuments')`, quindi anche se è su OneDrive), vedi `06-export-e-backup.md`, "Archivio dei brani e copie di sicurezza":
   - crea `Documenti\Tab Manager` e `Documenti\Tab Manager\Backup`;

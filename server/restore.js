@@ -6,10 +6,10 @@
 | cartella Backup). Dello ZIP si usa solo database.sqlite: i .docx servono a leggere e stampare.
 | Prima di toccare l'archivio si controlla che il database sia davvero di Tab Manager e non sia
 | danneggiato; poi:
-|   1. copia dell'archivio attuale in Backup: "... Backup prima del ripristino.sqlite";
+|   1. copia dell'archivio attuale in Backup: "... prima del ripristino.sqlite";
 |   2. il file del backup prende il posto di database.sqlite (con la connessione chiusa);
 |   3. migrazioni, se il backup viene da una versione precedente dell'app;
-|   4. copia dell'archivio ripristinato in Backup: "... Backup di ripristino.sqlite".
+|   4. copia dell'archivio ripristinato in Backup: "... dopo il ripristino.sqlite".
 | Se il passo 2 o 3 non riesce, si rimette la copia del passo 1: l'archivio resta com'era.
 | I passi 1-4 non aspettano niente (tutto sincrono): nel frattempo il server non risponde ad altre
 | richieste, quindi nessuno usa il database mentre il file cambia.
@@ -134,7 +134,7 @@ export async function restoreBackup(buffer) {
     try {
         const songs = check(temp);
 
-        const before = snapshot('Backup prima del ripristino');
+        const before = snapshot('prima del ripristino');
         closeDb();
         try {
             replaceDatabase(temp);
@@ -144,7 +144,7 @@ export async function restoreBackup(buffer) {
             replaceDatabase(before);
             throw error;
         }
-        snapshot('Backup di ripristino');
+        snapshot('dopo il ripristino');
 
         return { songs };
     } finally {
