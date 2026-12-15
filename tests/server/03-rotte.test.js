@@ -4,12 +4,12 @@
 | Il server di prova usa un archivio temporaneo (vedi helpers.js) e non chiama GitHub.
 */
 
-import { startServer, formBody, formFields, cookieFrom, songData } from './helpers.js';
+import { app, startServer, formBody, formFields, cookieFrom, songData } from './helpers.js';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
-import { createSong, findSong, allSongs } from '../../server/songs.js';
-import { db } from '../../server/db.js';
+const { createSong, findSong, allSongs } = await app('server/songs.js');
+const { db } = await app('server/db.js');
 
 let server;
 before(async () => {
@@ -214,14 +214,15 @@ describe('03 §2 Download, stampa, backup e tema', () => {
         assert.ok(body.includes('tab-print'));
     });
 
-    test('03 §2 GET /backup: uno ZIP', async () => {
+    test('03 §2 GET /backup: lo ZIP "Tab Manager backup AAAA-MM-GG HH-MM.zip" con i brani, il database e il LEGGIMI', async () => {
         clear();
         createSong(songData());
         const response = await server.request('/backup');
         assert.equal(response.status, 200);
         assert.equal(response.headers.get('content-type'), 'application/zip');
+        assert.match(decodeURIComponent(response.headers.get('content-disposition')), /attachment.*Tab Manager backup \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.zip/);
         const files = Object.keys(unzipSync(new Uint8Array(await response.arrayBuffer())));
-        assert.ok(files.includes('database.sqlite'));
+        assert.deepEqual(files.sort(), ['Brani/Queen - Another One Bites the Dust.docx', 'LEGGIMI.txt', 'database.sqlite']);
     });
 
     test('03 §2 GET /theme/sync risponde 204', async () => {

@@ -13,5 +13,8 @@
 *.ico binary
 *.sqlite binary
 
-# Test: solo per lo sviluppo, esclusi dagli ZIP di GitHub (installazione e aggiornamenti automatici)
+# Solo per lo sviluppo: esclusi dagli ZIP di GitHub (installazione e aggiornamenti automatici)
 /tests export-ignore
+/docs export-ignore
+/.editorconfig export-ignore
+/.gitattributes export-ignore

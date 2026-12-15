@@ -34,17 +34,22 @@ oppure dalla cartella principale:
 node --test --disable-warning=ExperimentalWarning "tests/server/*.test.js"
 ```
 
-Cosa usano:
+Cosa usano (ogni file di test ha i suoi):
 
-- un **archivio temporaneo**, nuovo per ogni file di test, in una cartella temporanea di Windows che si
-  cancella alla fine: l'archivio vero (`Documenti\Tab Manager`) non viene mai toccato, nemmeno le sue
+- una **copia dell'app** in una cartella temporanea di Windows: la cartella `server` copiata e, come
+  collegamenti, `node_modules` e `public/build` del progetto. I file di stato dell'app (`storage`, il registro
+  degli errori, `windows/version.txt`) finiscono nella copia, quindi i test **non toccano mai la cartella del
+  progetto**, nemmeno se si interrompono a metà. La copia è come un'installazione (senza `.git`); i test sul
+  computer di sviluppo creano `.git` nella copia;
+- un **archivio temporaneo**: l'archivio vero (`Documenti\Tab Manager`) non viene mai toccato, nemmeno le sue
   copie in `Backup`;
 - un server di prova su `127.0.0.1` con una porta a caso, così non disturbano `npm run dev` acceso;
-- nessuna chiamata a GitHub.
+- **nessuna chiamata a Internet**: GitHub è simulato.
 
-Le pagine dell'app, come sempre, leggono i file di stato in `storage/app/private` (per esempio le note
-dell'ultimo aggiornamento, che dopo essere state mostrate si cancellano: sul computer di sviluppo non ci
-sono, perché si aggiorna con git).
+Alla fine la cartella temporanea si cancella (prima si tolgono i collegamenti, quindi `node_modules` e
+`public/build` del progetto restano). Se un'esecuzione viene interrotta a metà, nella cartella temporanea di
+Windows può restare una cartella `tab-manager-test-…`: si può cancellare (dentro ci sono solo copie e
+collegamenti).
 
 Il test del file .pdf parte solo su Windows (serve Microsoft Edge); altrove è segnato come saltato.
 
@@ -66,8 +71,10 @@ Per lanciarli, dalla cartella `tests/ui` (dopo ogni modifica a `resources/` rifa
 npm test
 ```
 
-Playwright avvia da solo un server dell'app sulla porta 8799 con un archivio temporaneo, nuovo a ogni
-esecuzione e cancellato alla fine; Edge parte senza finestra. I test girano uno alla volta.
+Playwright avvia da solo un server dell'app da una copia dell'app in una cartella temporanea (come i test del
+server), su una porta libera scelta a ogni esecuzione e con un archivio temporaneo: la cartella del progetto e
+l'archivio vero non vengono toccati. Alla fine la copia si cancella. Edge parte senza finestra. I test girano
+uno alla volta.
 Per usare un altro browser (per esempio Chrome su Linux) si indica il programma nella variabile
 d'ambiente `TAB_MANAGER_BROWSER`.
 

@@ -2,10 +2,10 @@
 | Specifiche: docs/03-server-e-dati.md, §3 "Validazione" (server/validation.js).
 */
 
-import { formFields, doc, p } from './helpers.js';
+import { app, formFields, doc, p } from './helpers.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanInput, validateSong } from '../../server/validation.js';
+const { cleanInput, validateSong } = await app('server/validation.js');
 
 const validate = (overrides) => validateSong(cleanInput(formFields(overrides)));
 // Primo errore di un campo (il messaggio mostrato sotto il campo).
@@ -94,8 +94,19 @@ describe('03 §3 Regole (validateSong)', () => {
         assert.equal(validate({ artist: '' }).data, null);
     });
 
-    test('03 §3 per ogni campo un solo errore, il primo', () => {
-        const value = validate({ artist: '' }).errors.artist;
-        assert.ok(typeof value === 'string' || (Array.isArray(value) && value.length === 1));
+    test('03 §3 per ogni campo un solo errore, il primo che non va', () => {
+        const errors = validate({ artist: '', tab: '', show_band: 'forse', instrument: 'piano', strings: '4' }).errors;
+        for (const [field, value] of Object.entries(errors)) {
+            assert.equal(typeof value, 'string', `${field}: un solo messaggio`);
+        }
+        assert.equal(errors.artist, 'Il campo artista originale è obbligatorio.');
+        assert.equal(errors.tab, 'Il campo tabulatura è obbligatorio.', 'vuoto: "obbligatorio", non "non valido"');
+        assert.equal(errors.show_band, 'Il campo mostra gruppo deve essere sì o no.');
+        assert.equal(errors.instrument, 'Il valore scelto per strumento non è valido.');
+    });
+
+    test('03 §3 gli errori del foglio, delle spunte e del gruppo si riferiscono ai campi giusti', () => {
+        const errors = validate({ artist: 'x', title: 'y', band: 'z'.repeat(300), tab: '{', show_instrument: '' }).errors;
+        assert.deepEqual(Object.keys(errors).sort(), ['band', 'show_instrument', 'tab']);
     });
 });

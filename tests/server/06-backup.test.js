@@ -3,7 +3,7 @@
 | (copie automatiche, server/cli.js, backup da scaricare).
 */
 
-import { tempDir, songData } from './helpers.js';
+import { app, tempDir, songData, appFile } from './helpers.js';
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,11 +11,11 @@ import { existsSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { unzipSync, strFromU8 } from 'fflate';
-import { db, migrate } from '../../server/db.js';
-import { createSong } from '../../server/songs.js';
-import { KEEP, backupFolder, snapshot, zipName, backupZip } from '../../server/backup.js';
+const { db, migrate } = await app('server/db.js');
+const { createSong } = await app('server/songs.js');
+const { KEEP, backupFolder, snapshot, zipName, backupZip } = await app('server/backup.js');
 
-const cli = path.resolve(import.meta.dirname, '../../server/cli.js');
+const cli = appFile('server', 'cli.js');
 const runCli = (args, database) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', cli, ...args],
     { env: { ...process.env, DB_DATABASE: database }, encoding: 'utf8' });
 
@@ -30,12 +30,16 @@ describe('06 §2 Copie automatiche', () => {
     test('06 §2 nome della copia: data, ora locali ed etichetta', () => {
         clear();
         createSong(songData());
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
+        const start = new Date();
         const file = snapshot("prima dell'aggiornamento");
+        const end = new Date();
         const name = path.basename(file);
         assert.match(name, /^\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2} prima dell'aggiornamento\.sqlite$/);
-        const now = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
-        assert.ok(name.startsWith(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`), 'data locale');
+        // Data e ora locali del momento della copia (tra l'inizio e la fine: vale anche a mezzanotte).
+        const taken = name.slice(0, 19);
+        assert.ok(taken >= stamp(start) && taken <= stamp(end), `${taken} tra ${stamp(start)} e ${stamp(end)}`);
     });
 
     test('06 §2 la copia è un archivio completo e leggibile (VACUUM INTO)', () => {

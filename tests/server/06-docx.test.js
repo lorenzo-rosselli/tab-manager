@@ -3,12 +3,12 @@
 | Il file .docx si apre come ZIP e si controlla il suo word/document.xml (e word/styles.xml).
 */
 
-import { songData, doc, p, pageBreak, text } from './helpers.js';
+import { app, songData, doc, p, pageBreak, text } from './helpers.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
-import { generateDocx, docxFilename, songFilename } from '../../server/docx.js';
-import { pdfFilename } from '../../server/pdf.js';
+const { generateDocx, docxFilename, songFilename } = await app('server/docx.js');
+const { pdfFilename } = await app('server/pdf.js');
 
 // XML del documento e degli stili di un brano con il foglio indicato.
 async function docxXml(sheet) {

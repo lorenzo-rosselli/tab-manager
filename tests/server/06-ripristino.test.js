@@ -2,17 +2,17 @@
 | Specifiche: docs/06-export-e-backup.md, §2 "Ripristino dall'app" (server/restore.js).
 */
 
-import { tempDir, songData } from './helpers.js';
+import { app, tempDir, songData } from './helpers.js';
 import { test, describe, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { zipSync, strToU8 } from 'fflate';
-import { db, migrate } from '../../server/db.js';
-import { createSong, allSongs } from '../../server/songs.js';
-import { backupFolder, backupZip, snapshot } from '../../server/backup.js';
-import { restoreBackup, RestoreError } from '../../server/restore.js';
+const { db, migrate } = await app('server/db.js');
+const { createSong, allSongs } = await app('server/songs.js');
+const { backupFolder, backupZip, snapshot } = await app('server/backup.js');
+const { restoreBackup, RestoreError } = await app('server/restore.js');
 
 before(() => migrate());
 
@@ -173,11 +173,34 @@ describe('06 §2 Ripristino: copie e migrazioni', () => {
         assert.equal(db().prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 4);
     });
 
-    test('06 §2 dopo il ripristino niente file di appoggio di SQLite lasciati dal backup', async () => {
+    test('06 §2 i file di appoggio di SQLite (-journal, -wal, -shm) dell\'archivio di prima vengono tolti', async () => {
         const backup = archiveWith(['X']);
         archiveWith(['Attuale']);
+        for (const suffix of ['-journal', '-wal', '-shm']) writeFileSync(path.join(tempDir, `database.sqlite${suffix}`), 'resto');
         await restoreBackup(backup);
         const leftovers = readdirSync(tempDir).filter((name) => /^database\.sqlite-(journal|wal|shm)$/.test(name));
         assert.deepEqual(leftovers, []);
+        assert.deepEqual(titles(), ['X'], 'l\'archivio ripristinato si legge');
+    });
+
+    test('06 §2 se le migrazioni non riescono (passo 3) si rimette l\'archivio di prima', async () => {
+        // Backup che supera i controlli (tabella songs giusta, migrazioni conosciute) ma su cui le migrazioni
+        // non possono andare: alla tabella migrations manca la colonna "batch".
+        const broken = rawArchive(`
+            CREATE TABLE songs (id integer primary key autoincrement, title varchar not null, artist varchar not null,
+                band varchar, instrument varchar not null, show_instrument tinyint(1) not null default 0,
+                show_band tinyint(1) not null default 0, tab text not null, created_at datetime, updated_at datetime);
+            INSERT INTO songs (title, artist, instrument, tab) VALUES ('Guasto', 'A', 'bass', '{}');
+            CREATE TABLE migrations (id integer primary key autoincrement, migration varchar not null);
+            INSERT INTO migrations (migration) VALUES ('2026_11_24_182440_create_songs_table');
+        `);
+        archiveWith(['Da tenere']);
+        rmSync(backupFolder(), { recursive: true, force: true });
+        await assert.rejects(restoreBackup(broken));
+        assert.deepEqual(titles(), ['Da tenere'], 'l\'archivio è quello di prima');
+        assert.ok(backups().some((name) => / prima del ripristino\.sqlite$/.test(name)), 'la copia "prima del ripristino" c\'è');
+        assert.ok(!backups().some((name) => / dopo il ripristino\.sqlite$/.test(name)), 'nessuna copia "dopo il ripristino"');
+        createSong(songData({ title: 'Ancora scrivibile' }));
+        assert.ok(titles().includes('Ancora scrivibile'), 'l\'archivio di prima funziona');
     });
 });

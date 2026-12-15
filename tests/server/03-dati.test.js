@@ -3,18 +3,18 @@
 | foglio lato server, strumenti).
 */
 
-import { tempDir, doc, p, pageBreak, text, songData } from './helpers.js';
+import { app, tempDir, doc, p, pageBreak, text, songData, appFile } from './helpers.js';
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { db, migrate, timestamp, transaction } from '../../server/db.js';
-import {
+const { db, migrate, timestamp, transaction } = await app('server/db.js');
+const {
     FONTS, FONT_SIZES, ALIGNMENTS, TEXT_COLORS, HIGHLIGHTS, DEFAULT_FONT, DEFAULT_FONT_SIZE, SORTABLE,
     findSong, listSongs, allSongs, createSong, updateSong, deleteSong,
-} from '../../server/songs.js';
-import { emptyDocument, paragraphs, hexColor, hasText, toHtml } from '../../server/tab-document.js';
-import { INSTRUMENTS, findInstrument, instrumentLabel, instrumentStrings, defaultStrings } from '../../server/instrument.js';
+} = await app('server/songs.js');
+const { emptyDocument, paragraphs, hexColor, hasText, toHtml } = await app('server/tab-document.js');
+const { INSTRUMENTS, findInstrument, instrumentLabel, instrumentStrings, defaultStrings } = await app('server/instrument.js');
 
 const MIGRATIONS = [
     '2026_11_24_182440_create_songs_table',
@@ -106,7 +106,7 @@ describe('03 §1 Migrazioni 3 e 4 su un archivio vecchio', () => {
             .run(JSON.stringify(sheet));
         old.close();
 
-        execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', path.resolve(import.meta.dirname, '../../server/cli.js'), 'migrate'],
+        execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', appFile('server', 'cli.js'), 'migrate'],
             { env: { ...process.env, DB_DATABASE: file }, stdio: 'pipe' });
 
         const after = new DatabaseSync(file, { readOnly: true });
@@ -283,29 +283,46 @@ describe('03 §1 Foglio lato server (server/tab-document.js)', () => {
 
     test('03 §1 paragraphs(): allineamento e pezzi di testo con la loro formattazione', () => {
         const [para] = paragraphs(doc(p([text('G|-5-', { bold: true, italic: true, underline: true, font: 'Courier New', size: '14pt', color: '#C00000', highlight: '#FFFF00' })], { textAlign: 'center' })));
-        const json = JSON.stringify(para);
-        assert.ok(json.includes('"center"'), 'allineamento');
-        for (const expected of ['G|-5-', 'Courier New', '#C00000']) assert.ok(json.includes(expected), `manca ${expected}`);
+        assert.equal(para.align, 'center');
+        assert.equal(para.pageBreakBefore, false);
+        assert.equal(para.runs.length, 1);
+        assert.deepEqual(para.runs[0], {
+            text: 'G|-5-', bold: true, italic: true, underline: true, font: 'Courier New', size: 14, color: '#C00000', highlight: '#FFFF00',
+        });
+    });
+
+    test('03 §1 paragraphs(): senza allineamento il paragrafo è a sinistra; testo senza formattazione senza font, dimensione e colori', () => {
+        const [para] = paragraphs(doc(p('semplice')));
+        assert.equal(para.align, 'left');
+        const [run] = para.runs;
+        assert.equal(run.text, 'semplice');
+        assert.ok(!run.bold && !run.italic && !run.underline);
+        assert.equal(run.font ?? null, null);
+        assert.equal(run.size ?? null, null);
+        assert.equal(run.color ?? null, null);
+        assert.equal(run.highlight ?? null, null);
     });
 
     test('03 §1 paragraphs(): font, dimensioni e colori non ammessi vengono ignorati; il nero vale come automatico', () => {
-        const [para] = paragraphs(doc(p([text('x', { font: 'Comic Sans MS', size: '13pt', color: '#000000', highlight: '#123456' })])));
-        const json = JSON.stringify(para);
-        for (const unexpected of ['Comic Sans', '13', '#000000', '#123456']) assert.ok(!json.includes(unexpected), `non doveva esserci ${unexpected}`);
-        assert.ok(json.includes('"x"'), 'il testo resta');
+        const [para] = paragraphs(doc(p([text('x', { font: 'Comic Sans MS', size: '13pt', color: '#000000', highlight: '#123456' })], { textAlign: 'justify' })));
+        const [run] = para.runs;
+        assert.equal(run.text, 'x', 'il testo resta');
+        assert.equal(run.font ?? null, null, 'font non ammesso');
+        assert.equal(run.size ?? null, null, 'dimensione non ammessa');
+        assert.equal(run.color ?? null, null, 'il nero vale come automatico');
+        assert.equal(run.highlight ?? null, null, 'evidenziatore non della tavolozza');
+        assert.equal(para.align, 'left', 'allineamento non ammesso');
     });
 
     test('03 §1 paragraphs(): elementi sconosciuti ignorati', () => {
-        const result = paragraphs(doc(p('a'), { type: 'image', attrs: { src: 'x' } }, p('b')));
-        const json = JSON.stringify(result);
-        assert.ok(!json.includes('image'));
-        assert.ok(json.includes('"a"') && json.includes('"b"'));
+        const result = paragraphs(doc(p('a'), { type: 'image', attrs: { src: 'x' } }, p([text('b'), { type: 'emoji', attrs: { name: 'x' } }])));
+        assert.deepEqual(result.map((para) => para.runs.map((run) => run.text).join('')), ['a', 'b']);
     });
 
     test('03 §1 paragraphs(): pageBreakBefore sul paragrafo dopo un\'interruzione; due di fila = pagina vuota; in fondo ignorata', () => {
         const result = paragraphs(doc(p('uno'), pageBreak(), p('due'), pageBreak(), pageBreak(), p('tre'), pageBreak()));
-        const breaks = result.map((para) => Boolean(para.pageBreakBefore));
-        const texts = result.map((para) => JSON.stringify(para).match(/"(uno|due|tre)"/)?.[1] ?? '');
+        const breaks = result.map((para) => para.pageBreakBefore);
+        const texts = result.map((para) => para.runs.map((run) => run.text).join(''));
         assert.deepEqual(texts, ['uno', 'due', '', 'tre'], 'la pagina vuota è un paragrafo vuoto; l\'interruzione in fondo non aggiunge niente');
         assert.deepEqual(breaks, [false, true, true, true]);
     });
@@ -313,7 +330,10 @@ describe('03 §1 Foglio lato server (server/tab-document.js)', () => {
     test('03 §1 paragraphs(): una riga vuota ha font e size dai suoi attributi', () => {
         const [para] = paragraphs(doc(p(null, { fontFamily: 'Courier New', fontSize: '16pt' })));
         assert.equal(para.font, 'Courier New');
-        assert.ok(String(para.size).startsWith('16'), `size: ${para.size}`);
+        assert.equal(para.size, 16);
+        const [plain] = paragraphs(doc(p(null, { fontFamily: 'Comic Sans MS', fontSize: '13pt' })));
+        assert.equal(plain.font ?? null, null, 'font della riga non ammesso');
+        assert.equal(plain.size ?? null, null, 'dimensione della riga non ammessa');
     });
 
     test('03 §1 toHtml(): escaping del testo e stili solo con valori ammessi', () => {

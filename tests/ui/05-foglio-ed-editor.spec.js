@@ -10,6 +10,29 @@ import {
 
 const STAFF = (name) => `${name}|${'-'.repeat(38)}`;
 
+// Il pulsante Indietro del browser (come Alt+Freccia sinistra): con la guardia del form la pagina non cambia,
+// quindi non si aspetta una navigazione.
+const goBack = (page) => page.goBack({ timeout: 2000, waitUntil: 'commit' }).catch(() => null);
+
+// Centro del carattere n (da 0) della riga line del foglio, in coordinate della pagina.
+async function charPoint(page, line, n) {
+    return page.locator('.ProseMirror > *').nth(line).evaluate((element, index) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let left = index;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (left < node.length) {
+                const range = document.createRange();
+                range.setStart(node, left);
+                range.setEnd(node, left + 1);
+                const rect = range.getBoundingClientRect();
+                return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+            }
+            left -= node.length;
+        }
+        return null;
+    }, n);
+}
+
 test.describe('05 §2 Campi del form', () => {
     test('05 §2 Corde: basso "4 corde" e "5 corde" (proposto 4), chitarra "6 corde", voce solo "—" e menu disattivato', async ({ page }) => {
         await page.goto('/songs/create');
@@ -382,7 +405,7 @@ test.describe('05 §2 Uscire dal form', () => {
         await sheet(page).click();
         await page.keyboard.press('Control+End');
         await page.keyboard.type('x');
-        await page.evaluate(() => history.back());
+        await goBack(page);
         await expect(page.locator('#discard-changes')).toBeVisible();
         await expect(page).toHaveURL(`/songs/${id}/edit`);
         await page.locator('#discard-changes a').click();
@@ -394,7 +417,7 @@ test.describe('05 §2 Uscire dal form', () => {
         await page.goto('/songs');
         await page.goto(`/songs/${id}/edit`);
         await page.reload();
-        await page.evaluate(() => history.back());
+        await goBack(page);
         await expect(page).toHaveURL('/songs');
     });
 
@@ -461,3 +484,171 @@ test('05 §1 brani salvati con degli a capo: all\'apertura diventano righe separ
     await page.locator('#form-cancel').click();
     await expect(page).toHaveURL(`/songs/${id}`);
 });
+
+test.describe('05 §2 Uso reale: appunti, chiusura della finestra, mouse', () => {
+    test('05 §2 incolla dagli appunti veri del sistema (Ctrl+V)', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.goto('/songs/create');
+        await sheet(page).click();
+        await page.evaluate(() => navigator.clipboard.writeText('prima\n\nterza'));
+        await page.keyboard.press('Control+v');
+        await expect.poll(() => sheetLines(page)).toEqual(['prima', '', 'terza']);
+    });
+
+    test('05 §2 chiudendo la finestra con modifiche non salvate chiede conferma il browser; senza modifiche no', async ({ page, context }) => {
+        const id = await createSong(page.request);
+        const dialogs = [];
+        const watch = (target) => target.on('dialog', (dialog) => {
+            dialogs.push(dialog.type());
+            dialog.dismiss().catch(() => {});
+        });
+
+        const clean = await context.newPage();
+        watch(clean);
+        await clean.goto(`/songs/${id}/edit`);
+        await clean.locator('.ProseMirror').click();
+        await clean.close({ runBeforeUnload: true });
+        await clean.waitForEvent('close');
+        expect(dialogs).toEqual([]);
+
+        watch(page);
+        await page.goto(`/songs/${id}/edit`);
+        await sheet(page).click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('x');
+        await page.close({ runBeforeUnload: true });
+        await expect.poll(() => dialogs).toEqual(['beforeunload']);
+    });
+
+    test('05 §2 "Esci senza salvare" esce senza la conferma del browser', async ({ page }) => {
+        const id = await createSong(page.request);
+        const dialogs = [];
+        page.on('dialog', (dialog) => {
+            dialogs.push(dialog.type());
+            dialog.accept().catch(() => {});
+        });
+        await page.goto(`/songs/${id}/edit`);
+        await sheet(page).click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('x');
+        await page.locator('#form-cancel').click();
+        await page.locator('#discard-changes a').click();
+        await expect(page).toHaveURL(`/songs/${id}`);
+        expect(dialogs).toEqual([]);
+    });
+
+    test('05 §2 un file trascinato sulla pagina non viene aperto; il testo trascinato sì', async ({ page }) => {
+        await page.goto('/songs/create');
+        const prevented = await page.evaluate(() => {
+            const result = {};
+            for (const kind of ['file', 'text']) {
+                const data = new DataTransfer();
+                if (kind === 'file') data.items.add(new File(['ciao'], 'brano.txt', { type: 'text/plain' }));
+                else data.setData('text/plain', 'testo');
+                for (const type of ['dragover', 'drop']) {
+                    const event = new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true });
+                    document.body.dispatchEvent(event);
+                    result[`${kind}-${type}`] = event.defaultPrevented;
+                }
+            }
+            return result;
+        });
+        expect(prevented['file-dragover']).toBe(true);
+        expect(prevented['file-drop']).toBe(true);
+        expect(prevented['text-dragover']).toBe(false);
+        expect(prevented['text-drop']).toBe(false);
+        await expect(page).toHaveURL('/songs/create');
+    });
+
+    test('05 §2 selezione a colonna con Alt + trascinamento del mouse', async ({ page }) => {
+        const id = await createSong(page.request, { tab: doc(p('G|-----|'), p('D|-----|'), p('A|-----|')) });
+        await page.goto(`/songs/${id}/edit`);
+        const start = await charPoint(page, 0, 3);
+        const end = await charPoint(page, 1, 4);
+        await page.keyboard.down('Alt');
+        await page.mouse.move(start.x - 3, start.y);
+        await page.mouse.down();
+        await page.mouse.move(end.x + 3, end.y, { steps: 8 });
+        await page.mouse.up();
+        await page.keyboard.up('Alt');
+        await page.keyboard.type('7');
+        expect(await sheetLines(page)).toEqual(['G|-7--|', 'D|-7--|', 'A|-----|']);
+    });
+});
+
+test.describe('05 §2 Pagine e casi limite', () => {
+    // Ogni paragrafo sta tutto in una pagina, dentro la zona scrivibile (pagina meno 2 cm di margine).
+    async function paragraphsInsidePages(page, container) {
+        return page.evaluate((selector) => {
+            const margin = (2 / 2.54) * 96; // 2 cm in pixel CSS
+            const pages = [...document.querySelectorAll('.tab-page')].map((element) => element.getBoundingClientRect());
+            const outside = [];
+            document.querySelectorAll(`${selector} p`).forEach((paragraph, index) => {
+                const box = paragraph.getBoundingClientRect();
+                const inside = pages.some((sheet) => box.top >= sheet.top + margin - 2 && box.bottom <= sheet.bottom - margin + 2);
+                if (!inside) outside.push(index);
+            });
+            return { pages: pages.length, outside };
+        }, container);
+    }
+
+    test('05 §2 un brano lungo va su più pagine A4 e nessuna riga resta a cavallo fra due pagine (form e anteprima)', async ({ page }) => {
+        const lines = Array.from({ length: 140 }, (_, index) => p(`G|--${index}--|`));
+        const id = await createSong(page.request, { tab: doc(...lines) });
+        await page.goto(`/songs/${id}/edit`);
+        await expect.poll(async () => (await paragraphsInsidePages(page, '.ProseMirror')).pages).toBeGreaterThanOrEqual(3);
+        expect((await paragraphsInsidePages(page, '.ProseMirror')).outside).toEqual([]);
+        await page.goto(`/songs/${id}`);
+        await expect.poll(async () => (await paragraphsInsidePages(page, '.tab-sheet')).pages).toBeGreaterThanOrEqual(3);
+        expect((await paragraphsInsidePages(page, '.tab-sheet')).outside).toEqual([]);
+    });
+
+    test('05 §2 incollare un testo molto lungo (3000 righe): un paragrafo per riga, la pagina resta usabile', async ({ page }) => {
+        await page.goto('/songs/create');
+        await sheet(page).click();
+        const text = Array.from({ length: 3000 }, (_, index) => `G|--${index}--|`).join('\n');
+        await paste(page, { plain: text });
+        const lines = await sheetLines(page);
+        expect(lines.length).toBe(3000);
+        expect(lines.at(-1)).toBe('G|--2999--|');
+        await page.keyboard.type('X');
+        expect((await sheetLines(page)).at(-1)).toBe('G|--2999--|X');
+    });
+
+    test('05 §2 testo trascinato su una riga automatica: la riga non cambia', async ({ page }) => {
+        await page.goto('/songs/create');
+        await page.fill('#artist', 'Queen');
+        await page.fill('#title', 'Trascina');
+        const point = await charPoint(page, 0, 3);
+        await page.evaluate(({ x, y }) => {
+            const data = new DataTransfer();
+            data.setData('text/plain', 'INTRUSO');
+            const target = document.elementFromPoint(x, y);
+            target.dispatchEvent(new DragEvent('dragover', { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+            target.dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+        }, point);
+        const lines = await sheetLines(page);
+        expect(lines[0]).toBe('Queen - Trascina');
+        expect(lines.filter((line) => line.includes('INTRUSO') && line.includes('Queen'))).toEqual([]);
+    });
+
+    test('05 §2 Ctrl+Z dopo che una riga automatica si è aggiornata annulla solo le modifiche del foglio', async ({ page }) => {
+        await page.goto('/songs/create');
+        await page.fill('#artist', 'Queen');
+        await page.fill('#title', 'Primo');
+        await sheet(page).click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('abc');
+        await page.fill('#title', 'Secondo');
+        await sheet(page).click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.press('Control+z');
+        const lines = await sheetLines(page);
+        expect(lines[0]).toBe('Queen - Secondo');
+        expect(lines.join('')).not.toContain('abc');
+        await page.keyboard.press('Control+y');
+        expect((await sheetLines(page)).join('')).toContain('abc');
+        expect((await sheetLines(page))[0]).toBe('Queen - Secondo');
+    });
+});
+
