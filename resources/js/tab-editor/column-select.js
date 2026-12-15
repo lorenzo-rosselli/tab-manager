@@ -11,7 +11,7 @@
 | - tenendo premuto Alt mentre si trascina;
 | - trascinando con la rotella premuta;
 | - con il pulsante "Selezione a colonna" nella barra acceso: ogni trascinamento seleziona a colonna
-|   (un clic senza trascinare mette il cursore, come sempre). La scelta resta salvata nel browser.
+|   (un clic senza trascinare mette il cursore, come sempre). Ogni volta che si apre il form parte spento.
 | - Maiuscolo+Alt+frecce allargano la selezione a colonna dalla tastiera.
 |
 | Con un blocco selezionato:
@@ -26,8 +26,8 @@
 |   formattazione: con INS acceso sostituiscono i caratteri che trovano, spento li spostano a destra.
 |   Incollando altro testo mentre è selezionato un blocco, succede lo stesso con le sue righe;
 | - la barra di formattazione (font, dimensione, G/C/S, colori) vale solo per il blocco;
-| - le righe più corte della colonna scelta vengono allungate con "-" quando si scrive o si incolla
-|   (la tabulatura resta allineata);
+| - le righe più corte della colonna scelta vengono allungate quando si scrive o si incolla: con INS
+|   acceso con "-" (la tabulatura resta allineata), spento con spazi;
 | - Esc, Invio, Tab, le frecce e un clic normale tornano al cursore normale.
 */
 
@@ -36,7 +36,6 @@ import { DOMParser as SchemaParser, DOMSerializer, Fragment } from '@tiptap/pm/m
 import { Plugin, PluginKey, Selection, SelectionRange, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-const MODE_KEY = 'tab-manager-column'; // dove il browser ricorda se il pulsante è acceso
 const CLIPBOARD_MARK = 'data-tab-column'; // segna negli appunti un blocco copiato dal foglio
 const DEFAULT_FONT = 'Lucida Console';
 const DEFAULT_SIZE = '12pt';
@@ -185,14 +184,15 @@ function charWidth(node) {
     return canvas.measureText('-').width || 9.6;
 }
 
-// Allunga la riga con trattini fino alla colonna indicata (se è più corta).
-function padTo(tr, line, col) {
+// Allunga la riga fino alla colonna indicata (se è più corta): con la sovrascrittura (INS) accesa
+// con trattini, così la tabulatura resta allineata; spenta con spazi.
+function padTo(tr, line, col, overwrite) {
     const node = tr.doc.nodeAt(line);
     const size = node.content.size;
 
     if (size < col) {
         const schema = tr.doc.type.schema;
-        tr.insert(line + 1 + size, schema.text('-'.repeat(col - size), lineEndMarks(schema, node)));
+        tr.insert(line + 1 + size, schema.text((overwrite ? '-' : ' ').repeat(col - size), lineEndMarks(schema, node)));
     }
 }
 
@@ -252,7 +252,7 @@ function writeText(view, text, overwrite) {
     }
 
     eachLine(tr, selection, (line) => {
-        padTo(tr, line, selection.left);
+        padTo(tr, line, selection.left, overwrite);
         const start = line + 1;
         const size = tr.doc.nodeAt(line).content.size;
         const from = start + selection.left;
@@ -403,7 +403,7 @@ function pasteLines(view, lines, overwrite) {
             }
         }
 
-        padTo(tr, line, left);
+        padTo(tr, line, left, overwrite);
         const start = line + 1;
         const size = tr.doc.nodeAt(line).content.size;
         const from = start + left;
@@ -527,15 +527,7 @@ export const ColumnSelect = Extension.create({
     priority: 1000, // prima delle altre scorciatoie (sovrascrittura, Tab...)
 
     addStorage() {
-        let mode = false;
-
-        try {
-            mode = window.localStorage.getItem(MODE_KEY) === '1';
-        } catch {
-            // browser senza localStorage: si parte spenti
-        }
-
-        return { mode };
+        return { mode: false }; // ogni volta che si apre il form il pulsante parte spento
     },
 
     onCreate() {
@@ -551,12 +543,6 @@ export const ColumnSelect = Extension.create({
                     storage.mode = !storage.mode;
                     editor.view.dom.classList.toggle('is-column-mode', storage.mode);
                     tr.setMeta('columnMode', storage.mode); // la transazione aggiorna la barra
-
-                    try {
-                        window.localStorage.setItem(MODE_KEY, storage.mode ? '1' : '0');
-                    } catch {
-                        // non si può ricordare la scelta: vale solo per questa pagina
-                    }
                 }
 
                 return true;

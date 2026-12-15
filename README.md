@@ -1,76 +1,77 @@
 # Tab Manager
 
-Tab Manager è una piccola applicazione per scrivere, archiviare, stampare ed esportare in file .pdf e .docx tabulature per basso e chitarra e parti per voce.
+Tab Manager è una piccola applicazione per **scrivere, archiviare, stampare ed esportare tabulature** per basso, chitarra e i testi per voce (anche con gli accordi).
 
-L'app non cerca e non genera le tabulature da sola. È l'utente che le scrive o le incolla su un foglio che è già il documento .docx finale, e l'app le salva in un archivio, le stampa (pulsante con la stampante, nell'elenco e nell'anteprima del brano) e le esporta (pulsante con la freccia in giù: si sceglie .pdf, pronto da stampare o da condividere, oppure .docx, da modificare).
+Non cerca e non genera le tabulature da sola: le scrivi o le incolli tu su un **foglio** che è già il documento finale, in formato A4. L'app le tiene in archivio, le stampa e le esporta in **.pdf** (pronto da stampare o condividere) o in **.docx** (da modificare con Word).
 
-## Installazione (Windows 10/11)
+È un'app personale: sul tuo computer, senza account e funziona anche senza Internet.
+
+## Requisiti
+
+- Windows 10 o 11.
+- Microsoft Edge, già presente in Windows: l'app si apre in una sua finestra di Edge.
+- Internet, solo per l'installazione e per gli aggiornamenti.
+
+## Installazione
 
 1. In questa pagina di GitHub: **Code → Download ZIP**.
-2. **Prima di estrarre**: tasto destro sullo ZIP → **Proprietà** → spunta **Sblocca** → **OK**.
-   Windows segna i file scaricati da Internet e, con Smart App Control attivo, impedirebbe di avviare l'installazione.
+2. **Prima di estrarre**: tasto destro sullo ZIP → **Proprietà** → spunta **Annulla blocco** → **OK**.
+   Senza questo passo Windows può bloccare l'installazione.
 3. Tasto destro sullo ZIP → **Estrai tutto**, nella cartella in cui vuoi tenere l'app.
-   Meglio una cartella **fuori da OneDrive**, per esempio `C:\TabManager`: se la Scrivania o i Documenti sono sincronizzati con OneDrive, evita di estrarla lì.
+   Meglio una cartella **fuori da OneDrive**, per esempio `C:\TabManager` (evita il Desktop o i Documenti se sono sincronizzati con OneDrive).
 4. Nella cartella estratta, doppio clic su **`Installa Tab Manager.cmd`**.
-   Una finestra mostra i passi; ci vogliono pochi minuti. L'installazione:
-   - installa **Node.js** (con `winget`), se manca o è troppo vecchio: Windows chiede una conferma;
-   - scarica le librerie, compila l'interfaccia e prepara l'archivio dei brani (vuoto, la prima volta);
-   - crea il collegamento **Tab Manager** sul desktop e nella cartella dell'app, e apre l'app.
-
+   Ci vogliono pochi minuti: se manca, installa anche **Node.js** (Windows chiede una conferma). Alla fine crea il collegamento **Tab Manager** sul desktop e apre l'app.
    Se tutto va bene la finestra si chiude da sola; se qualcosa non va resta aperta con il messaggio di errore.
-5. Da qui in poi si usa solo il collegamento **Tab Manager**: si apre in una finestra dedicata, davanti alle altre. Mentre parte compare per un attimo la finestrella **"Tab Manager"**, che mostra il passaggio in corso (avvio del server, apertura della finestra): basta un clic, cliccare di nuovo non serve.
+5. Da qui in poi apri l'app dal collegamento **Tab Manager** sul desktop.
 
-## I tuoi brani: dove sono e come non perderli
+## Primi passi
 
-I brani stanno in **`Documenti\Tab Manager\database.sqlite`**, fuori dalla cartella dell'app. Puoi cancellare, riscaricare, aggiornare o disinstallare l'app: i brani restano lì. Se la cartella Documenti è sincronizzata con OneDrive, finiscono anche nel cloud.
+1. **Nuovo brano**: premi il pulsante giallo **+** in alto a destra.
+2. Compila **Artista originale**, **Titolo**, **Strumento** e, se vuoi, **Il mio gruppo**.
+3. **Scrivi o incolla** la tabulatura nel foglio. La barra sopra il foglio ha i comandi di un programma di videoscrittura (font, dimensione, grassetto, colori, allineamento) e alcuni pensati speciali per facilitarti a scrivere le tabulature. 
+L'icona **"i"** accanto a "Tabulatura" spiega questi pulsanti e tutte le scorciatoie da tastiera.
+4. **Salva** una volta terminato il lavoro.
+5. Nell'elenco dei brani (la **Libreria**) puoi cercare, ordinare per colonna e, per ogni brano, aprirlo, modificarlo, stamparlo, scaricarlo o eliminarlo.
 
-**Copie automatiche**, in `Documenti\Tab Manager\Backup`:
-- una prima di ogni aggiornamento;
-- una prima della disinstallazione.
+## I tuoi brani e i backup
 
-Si tengono le ultime 30.
+I brani sono salvati nella cartella **`Documenti\Tab Manager`**, fuori dalla cartella dell'app: puoi aggiornare, reinstallare o disinstallare l'app senza perderli. Se la cartella Documenti è sincronizzata con OneDrive, finiscono anche nel cloud.
 
-**Backup da tenere al sicuro**: nella pagina **Libreria** (l'elenco dei brani), pulsante **Backup** (la scatola con la freccia, accanto alla ricerca). Scarica uno ZIP con:
-- tutti i brani in file `.docx`, da aprire e stampare anche senza Tab Manager;
-- il file `database.sqlite`, che serve per il ripristino;
-- un `LEGGIMI.txt` con le istruzioni.
+**Copie automatiche**: l'app ne fa una nella cartella `Documenti\Tab Manager\Backup` prima di ogni aggiornamento e prima della disinstallazione (tiene le ultime 30).
 
-Conserva lo ZIP su una chiavetta, nel cloud o mandalo per email a te stesso.
+**Scaricare un backup**: menu **Opzioni** → **Scarica backup**. Ottieni uno ZIP con tutti i brani in .docx e l'archivio completo per il ripristino.
 
-**Ripristinare i brani** (da un backup, da una copia automatica o su un altro computer):
+**Ripristinare un backup**: menu **Opzioni** → **Ripristina backup**, e scegli lo ZIP scaricato oppure una copia automatica (`.sqlite`) della cartella `Documenti\Tab Manager\Backup`. Dopo la conferma i brani attuali vengono sostituiti da quelli del backup; prima l'app fa comunque una copia di quelli attuali.
+
+**Ripristinare a mano** (per esempio se passi a un altro computer):
 1. chiudi Tab Manager;
-2. apri `Documenti\Tab Manager` (su un computer nuovo: prima installa Tab Manager e aprilo una volta);
-3. copia lì il `database.sqlite` del backup, al posto di quello che c'è. Se usi una copia automatica della cartella `Backup`, rinominala in `database.sqlite`;
-4. riapri Tab Manager.
-
-**Passare a un altro computer**: installa Tab Manager sul computer nuovo, poi ripristina l'ultimo backup come sopra (oppure copia tutta la cartella `Documenti\Tab Manager`).
+2. apri `Documenti\Tab Manager`
+3. copia lì il file `database.sqlite` del backup al posto di quello presente (una copia automatica della cartella `Backup` va rinominata in `database.sqlite`);
+4. riavvia Tab Manager.
 
 ## Aggiornamento
 
-Quando su GitHub è stata pubblicata una nuova versione (una **Release**), in alto a destra, prima del pulsante +, compare l'icona con le **frecce che girano** e un pallino giallo (**Aggiornamento disponibile**). Tab Manager controlla appena si apre la finestra, mentre lo stai già usando, e poi ogni 3 minuti. Puoi anche cercare a mano in qualsiasi momento: ingranaggio → **Cerca aggiornamenti**. In entrambi i casi Tab Manager cerca la versione più nuova:
-- se c'è, chiede se vuoi scaricarla. Con **Sì** l'app si chiude e compare la finestrella "Aggiornamento di Tab Manager in corso", che mostra il passaggio in corso. Dopo un paio di minuti Tab Manager si riapre da solo, con una finestra che dice a quale versione è arrivato e cosa c'è di nuovo. Non spegnere il computer finché l'aggiornamento non è finito;
-- se non c'è, te lo dice. Con **No** o **OK** torni all'app.
+Quando esce una nuova versione, in alto a destra compare un'icona che ti avvisa che è **presente un nuovo aggiornamento**. Puoi anche controllare a mano: **Opzioni** → **Cerca aggiornamenti**.
 
-Altre cose da sapere:
-- I brani non vengono toccati: prima di aggiornare ne fa comunque una copia in `Documenti\Tab Manager\Backup`.
-- Senza Internet la ricerca non riesce: te lo dice e puoi riprovare più tardi.
-- Se l'aggiornamento non riesce, rimette la versione di prima e mostra un messaggio con l'errore. I dettagli sono nel file `%LOCALAPPDATA%\TabManager\aggiornamento.log`.
+Se c'è una versione nuova e scegli **Sì**, l'app si chiude, si aggiorna e si riapre, mostrando le novità. Non spegnere il computer nel frattempo. I brani non vengono toccati ma prima di aggiornare l'app genera una copia di backup in `Documenti\Tab Manager\Backup`. Se l'aggiornamento non riesce, torna alla versione di prima.
 
 Per aggiornare a mano: scarica il nuovo ZIP, sbloccalo, estrailo al posto della cartella vecchia e fai doppio clic su **`Installa Tab Manager.cmd`**. Non serve disinstallare.
 
-## Disinstallare
+## Disinstallazione
 
 1. Nella cartella dell'app, doppio clic su **`Disinstalla Tab Manager.cmd`** e conferma con **S**.
-   Chiude l'app, fa una copia di sicurezza dei brani in `Documenti\Tab Manager\Backup` e cancella i collegamenti **Tab Manager**.
-2. **I brani non vengono mai cancellati**: restano in `Documenti\Tab Manager`, con le copie di sicurezza. Se reinstalli, li ritrovi com'erano. Se vuoi davvero eliminarli, cancella tu quella cartella.
-3. Alla fine un messaggio riepiloga dove sono i brani e dov'è la cartella dell'app: premi OK (la finestra nera si chiude da sola) e **cancella la cartella** da Esplora file.
+   L'app viene chiusa, i brani vengono copiati in `Documenti\Tab Manager\Backup` e i collegamenti vengono tolti.
+2. Alla fine un messaggio dice dove sono i brani e dov'è la cartella dell'app: premi OK e **cancella la cartella dell'app** da Esplora file.
+
+**I brani non vengono mai cancellati**: restano in `Documenti\Tab Manager`. Se reinstalli, li ritrovi com'erano; se vuoi davvero eliminarli, cancella tu quella cartella.
 
 Node.js resta installato, perché può servire ad altri programmi. Se vuoi toglierlo: Impostazioni → App → App installate → **Node.js** → Disinstalla.
 
 ## Se qualcosa non va
 
-- **Non si apre niente cliccando `Installa Tab Manager.cmd`, oppure Windows dice che è stato bloccato**: lo ZIP non era stato sbloccato. Cancella la cartella estratta e ripeti dal punto 2.
-- **L'installazione dà errori e la cartella dell'app è dentro OneDrive** (per esempio sulla Scrivania sincronizzata): sposta la cartella fuori da OneDrive, per esempio in `C:\TabManager`, e rilancia `Installa Tab Manager.cmd`. I brani non si perdono: sono in `Documenti\Tab Manager`.
+- **Cliccando `Installa Tab Manager.cmd` non succede niente, o Windows dice che è stato bloccato**: lo ZIP non era stato sbloccato. Cancella la cartella estratta e ripeti dal punto 2 dell'installazione.
+- **L'installazione dà errori e la cartella dell'app è dentro OneDrive**: sposta la cartella fuori da OneDrive, per esempio in `C:\TabManager`, e rilancia `Installa Tab Manager.cmd`. I brani non si perdono.
 - **L'installazione si ferma con un errore**: la finestra resta aperta con il messaggio. Fai una foto e mandala a chi ti ha dato l'app.
-- **Il collegamento non apre la finestra**: rilancia `Installa Tab Manager.cmd`.
-- **Compare "Il server dell'app non si è avviato"**: i dettagli dell'errore sono nel file `storage\logs\tab-manager.log`, nella cartella dell'app. Chiudi tutte le finestre di Tab Manager e riprova; se succede ancora, rilancia `Installa Tab Manager.cmd`.
+- **Il collegamento non apre l'app**: rilancia `Installa Tab Manager.cmd`.
+- **Compare "Il server dell'app non si è avviato"**: chiudi tutte le finestre di Tab Manager e riprova; se succede ancora, rilancia `Installa Tab Manager.cmd`. I dettagli dell'errore sono nel file `storage\logs\tab-manager.log`, nella cartella dell'app.
+- **Un aggiornamento non è riuscito**: l'app resta alla versione di prima e si può riprovare. I dettagli sono nel file `%LOCALAPPDATA%\TabManager\aggiornamento.log`.

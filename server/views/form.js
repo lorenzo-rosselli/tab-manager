@@ -7,12 +7,16 @@
 | - old: i campi inviati, se la validazione non è riuscita (si mostrano di nuovo quelli, non i valori
 |   salvati); null altrimenti;
 | - errors: un messaggio per ogni campo sbagliato, mostrato sotto il campo.
+|   Con degli errori il form ha l'attributo data-unsaved: quello che contiene non è ancora salvato, e
+|   resources/js/tab-editor/leave-guard.js lo tratta come modificato (conferma di Annulla e del browser).
 |
 | In cima c'è la riga con il titolo della pagina e, a destra, i pulsanti Salva e Annulla. Annulla
 | porta a un indirizzo fisso: la Libreria per un brano nuovo, l'anteprima per un brano in modifica
 | ("la pagina precedente", dopo un errore di validazione, sarebbe il form stesso). Se ci sono
-| modifiche non salvate, Annulla non esce subito: resources/js/tab-editor.js apre la finestra di
+| modifiche non salvate, Annulla non esce subito: resources/js/tab-editor/leave-guard.js apre la finestra di
 | conferma "discard-changes" (API Popover di HTML, come la conferma dell'eliminazione).
+| Con modifiche non salvate, anche Indietro (Alt+Freccia sinistra, tasto "indietro" del mouse) apre
+| "discard-changes", e Ricarica (F5, Ctrl+R) apre la finestra "reload-page" (vedi resources/js/tab-editor/leave-guard.js).
 |
 | Il foglio è esattamente il file .docx che verrà scaricato:
 | - in alto la barra di formattazione: agisce sul testo selezionato (font, dimensione,
@@ -21,7 +25,9 @@
 | - gli ultimi pulsanti della barra inseriscono un'interruzione di pagina (anche con Ctrl+Invio) e,
 |   se è scelto il numero di corde, una tabulatura vuota in fondo al foglio; "INS" accende e spegne
 |   la sovrascrittura (anche con il tasto Ins); l'ultimo accende e spegne la selezione a colonna.
-| L'editor (Tiptap) è in resources/js/tab-editor.js e scrive il documento nel campo nascosto "tab".
+| Accanto all'etichetta "Tabulatura" l'icona "i" apre la finestra che spiega questi ultimi quattro pulsanti.
+| L'editor (Tiptap) è in resources/js/tab-editor.js (con i suoi pezzi in resources/js/tab-editor/) e scrive
+| il documento nel campo nascosto "tab".
 */
 
 import { html } from '../html.js';
@@ -58,8 +64,8 @@ function header(title, submitLabel, cancelUrl) {
     </div>
 </div>
 
-<div id="discard-changes" popover role="alertdialog" aria-labelledby="discard-changes-title"
-     class="m-auto h-fit w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 text-left text-gray-900 shadow-xl backdrop:bg-black/40 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+<div id="discard-changes" popover role="alertdialog" aria-labelledby="discard-changes-title" tabindex="-1"
+     class="outline-none m-auto h-fit w-full max-w-md rounded-lg border panel p-6 text-left shadow-xl backdrop:bg-black/40 dark:backdrop:bg-black/60">
     <h2 id="discard-changes-title" class="mb-2 text-lg font-semibold">Uscire senza salvare?</h2>
     <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
         Le modifiche non salvate andranno perse.
@@ -68,13 +74,33 @@ function header(title, submitLabel, cancelUrl) {
     <div class="flex justify-end gap-2">
         <button type="button" popovertarget="discard-changes" popovertargetaction="hide"
                 title="Continua a modificare" aria-label="Continua a modificare"
-                class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
             ${icon('pencil')}
         </button>
         <a href="${cancelUrl}" title="Esci senza salvare" aria-label="Esci senza salvare"
            class="rounded-md bg-red-700 p-2 text-white hover:bg-red-800">
             ${icon('x-mark')}
         </a>
+    </div>
+</div>
+
+<div id="reload-page" popover role="alertdialog" aria-labelledby="reload-page-title" tabindex="-1"
+     class="outline-none m-auto h-fit w-full max-w-md rounded-lg border panel p-6 text-left shadow-xl backdrop:bg-black/40 dark:backdrop:bg-black/60">
+    <h2 id="reload-page-title" class="mb-2 text-lg font-semibold">Ricaricare la pagina?</h2>
+    <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
+        Le modifiche apportate potrebbero andare perse.
+    </p>
+
+    <div class="flex justify-end gap-2">
+        <button type="button" popovertarget="reload-page" popovertargetaction="hide"
+                title="Continua a modificare" aria-label="Continua a modificare"
+                class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
+            ${icon('pencil')}
+        </button>
+        <button type="button" data-reload title="Ricarica" aria-label="Ricarica"
+                class="cursor-pointer rounded-md bg-red-700 p-2 text-white hover:bg-red-800">
+            ${icon('arrow-path')}
+        </button>
     </div>
 </div>`;
 }
@@ -91,9 +117,9 @@ function palette(name, label, none, colors, barId) {
                                 : html`<span class="*:size-4" aria-hidden="true">${icon('highlighter')}</span>`}
                             <span id="${barId}" class="h-1 w-5 rounded-sm border border-gray-600" aria-hidden="true"></span>
                         </summary>
-                        <div class="absolute left-0 top-full z-20 mt-1 w-44 rounded-md border border-gray-200 bg-white p-2 shadow-xl dark:border-gray-700 dark:bg-gray-800">
+                        <div class="absolute left-0 top-full z-20 mt-1 w-44 rounded-md border panel p-2 shadow-xl">
                             <button type="button" data-palette="${name}" data-value=""
-                                    class="mb-2 flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-sm text-gray-900 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700">
+                                    class="mb-2 flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-panel-hover">
                                 <span class="size-4 rounded-sm border border-gray-500 ${name === 'color' ? 'bg-black' : 'bg-white'}"></span>
                                 ${none}
                             </button>
@@ -106,6 +132,96 @@ function palette(name, label, none, colors, barId) {
                             </div>
                         </div>
                     </details>`;
+}
+
+/*
+| Finestra "Info pulsanti" (icona "i" accanto all'etichetta "Tabulatura"): in cima l'elenco
+| delle scorciatoie da tastiera della pagina e del foglio, poi i pulsanti aggiunti apposta per le
+| tabulature, nell'ordine della barra, dall'interruzione di pagina alla selezione a colonna. È un
+| <dialog> come "Info aggiornamenti" (server/views/updates.js): si apre con showModal()
+| (resources/js/tab-editor/toolbar.js) e si chiude con la X, con Esc o cliccando fuori.
+*/
+const HELP_ICON = 'flex size-8 shrink-0 items-center justify-center rounded bg-panel-hover text-gray-700 dark:text-gray-200';
+
+function helpItem(iconHtml, name, items) {
+    return html`
+        <section class="py-5 first:pt-0 last:pb-0">
+            <h3 class="mb-2 flex items-center gap-3 font-semibold">
+                <span class="${HELP_ICON}" aria-hidden="true">${iconHtml}</span>
+                ${name}
+            </h3>
+            <ul class="ml-11 space-y-1 text-sm text-gray-700 dark:text-gray-300">
+                ${items.map((item) => html`<li>${item}</li>`)}
+            </ul>
+        </section>`;
+}
+
+// Scorciatoie da tastiera della pagina e del foglio, in cima alla finestra: tasti (uno o più, separati
+// da "/") e cosa fanno.
+const SHORTCUTS = [
+    [['Ctrl+S'], 'Salva il brano'],
+    [['Ctrl+Z'], 'Annulla l\'ultima modifica al foglio'],
+    [['Ctrl+Y', 'Ctrl+Maiuscolo+Z'], 'Ripeti la modifica annullata'],
+    [['Tab'], 'Sposta il testo alla colonna successiva multipla di 4 (con INS acceso sposta solo il cursore)'],
+    [['Maiuscolo+Tab'], 'Esce dal foglio e torna al campo precedente'],
+    [['Ctrl+Invio'], 'Interruzione di pagina'],
+    [['Ins'], 'Accende e spegne la sovrascrittura'],
+    [['Alt+trascina', 'Rotella+trascina'], 'Selezione a colonna (anche con il pulsante spento)'],
+    [['Maiuscolo+Alt+frecce'], 'Selezione a colonna dalla tastiera'],
+    [['Esc'], 'Chiude tavolozze e finestre e riporta al cursore normale; non esce dal form'],
+];
+// Riga dell'elenco delle scorciatoie: separata da quella sopra da una linea (la prima no).
+const ROW = 'border-t border-panel-line py-1.5 [&:nth-child(-n+2)]:border-t-0 [&:nth-child(-n+2)]:pt-0';
+const KEY = 'rounded border border-gray-300 bg-panel-hover px-1.5 py-0.5 font-mono text-xs text-gray-800 dark:border-gray-500 dark:text-gray-100';
+
+function shortcutsSection() {
+    return html`
+        <section class="py-5 first:pt-0 last:pb-0">
+            <h3 class="mb-2 font-semibold">Scorciatoie da tastiera</h3>
+            <dl class="grid grid-cols-[auto_1fr] text-sm text-gray-700 dark:text-gray-300">
+                ${SHORTCUTS.map(([keys, text]) => html`
+                <dt class="${ROW} whitespace-nowrap pr-4">${keys.map((key, index) => html`${index > 0 ? ' / ' : ''}<kbd class="${KEY}">${key}</kbd>`)}</dt>
+                <dd class="${ROW}">${text}</dd>`)}
+            </dl>
+        </section>`;
+}
+
+function toolbarHelpDialog() {
+    return html`
+<dialog id="tab-help-dialog" aria-labelledby="tab-help-title"
+        class="m-auto w-full max-w-2xl rounded-lg border panel p-0 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm dark:backdrop:bg-black/60">
+    <div class="flex max-h-[80vh] flex-col p-6">
+        <div class="mb-4 flex items-center justify-between gap-4">
+            <h2 id="tab-help-title" class="text-lg font-semibold">Info pulsanti</h2>
+            <button type="button" data-close title="Chiudi" aria-label="Chiudi"
+                    class="cursor-pointer rounded-md p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 hover:bg-panel-hover dark:hover:text-white">
+                ${icon('x-mark')}
+            </button>
+        </div>
+
+        <div class="-mr-2 min-h-0 divide-y divide-panel-line overflow-y-auto pr-2">
+            ${helpItem(icon('page-break'), 'Interruzione di pagina', [
+                'Fa iniziare su una pagina nuova il testo che segue il cursore: vale anche nella stampa e nei file .pdf e .docx. Nel foglio è una riga tratteggiata grigia: si seleziona e si cancella come un carattere.',
+                'Scorciatoia: Ctrl+Invio.',
+            ])}
+            ${helpItem(icon('tab-staff'), 'Inserisci tabulatura vuota', [
+                'Aggiunge in fondo al foglio una riga per corda, dalla più acuta alla più grave, lasciando una riga vuota dal testo sopra. Il numero di corde varia in base al campo "Corde" dello strumento selezionato.',
+                'Se lo strumento non ha corde (per esempio la voce) il pulsante è spento.',
+            ])}
+            ${helpItem(html`<span class="text-xs font-semibold leading-none">INS</span>`, 'Sovrascrittura', [
+                'Quando è acceso: ogni carattere scritto sostituisce quello a destra del cursore invece di spingerlo avanti, la riga non si allunga e la tabulatura resta allineata.',
+                'Comportamenti speciali: Backspace mette un "-" al posto del carattere cancellato e la barra spaziatrice scrive "-".',
+                'Scorciatoia: tasto Ins.',
+            ])}
+            ${helpItem(icon('column-select'), 'Selezione a colonna', [
+                'Quando è acceso: trascinando con il mouse si seleziona un rettangolo di caratteri su più righe, per esempio una battuta su tutte le corde. Genera un cursore su tutte le righe del blocco (un cursore per riga). Backspace e Canc cancellano il blocco; copia, taglia e incolla lavorano a colonna. Esc, un clic, Invio, Tab o le frecce riportano al cursore normale.',
+                'Comportamenti speciali: usato in combinazione con il tasto INS, Backspace e la barra spaziatrice eseguono i loro comportamenti speciali su tutte le righe del blocco.',
+                'Scorciatoie sempre funzionanti: trascina tenendo premuto Alt+clic sinistro, trascina con la rotella premuta oppure usa Maiuscolo+Alt+frecce.',
+            ])}
+            ${shortcutsSection()}
+        </div>
+    </div>
+</dialog>`;
 }
 
 export function formPage({ song, old, errors }) {
@@ -128,7 +244,7 @@ export function formPage({ song, old, errors }) {
     const currentStrings = String(value('strings', song?.strings ?? defaultStrings(currentInstrument)) ?? '');
 
     return html`
-    <form method="POST" action="${action}">
+    <form method="POST" action="${action}"${Object.keys(errors ?? {}).length ? html` data-unsaved` : ''}>
         ${!isNew && html`<input type="hidden" name="_method" value="PUT">`}
         ${header(title, submitLabel, cancelUrl)}
 
@@ -197,7 +313,14 @@ export function formPage({ song, old, errors }) {
     </div>
 
     <div>
-        <span class="mb-1 block text-sm font-medium" id="tab-label">Tabulatura</span>
+        <div class="mb-1 flex items-center gap-1">
+            <span class="block text-sm font-medium" id="tab-label">Tabulatura</span>
+            <button type="button" id="tab-help" title="Info pulsanti" aria-label="Info pulsanti"
+                    class="cursor-pointer rounded p-0.5 text-gray-500 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white *:size-4">
+                ${icon('information-circle')}
+            </button>
+        </div>
+        ${toolbarHelpDialog()}
 
         <div class="rounded-md border border-gray-300 dark:border-gray-700">
             <div id="tab-toolbar" role="toolbar" aria-labelledby="tab-label"
@@ -273,10 +396,6 @@ export function formPage({ song, old, errors }) {
 
         <input type="hidden" id="tab" name="tab" value="${tabJson}">
 
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Il foglio è il file .docx che scaricherai: stessa pagina A4, stessi margini, stessa formattazione.
-            La formattazione si applica al testo selezionato.
-        </p>
         ${error(errors, 'tab')}
         ${error(errors, 'show_band')}
         ${error(errors, 'show_instrument')}

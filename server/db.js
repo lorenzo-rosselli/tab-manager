@@ -32,6 +32,15 @@ export function db() {
     return connection;
 }
 
+// Chiude la connessione (la prossima chiamata a db() la riapre). Serve al ripristino di un backup,
+// che sostituisce il file del database (server/restore.js).
+export function closeDb() {
+    if (connection) {
+        connection.close();
+        connection = null;
+    }
+}
+
 // Ora attuale in UTC, nel formato delle colonne created_at e updated_at.
 export function timestamp(date = new Date()) {
     return date.toISOString().slice(0, 19).replace('T', ' ');
@@ -145,6 +154,10 @@ const MIGRATIONS = [
         },
     },
 ];
+
+// Nomi delle migrazioni che questa versione dell'app conosce: il ripristino rifiuta un backup che ne ha
+// altre (fatto con una versione più recente).
+export const migrationNames = () => MIGRATIONS.map((migration) => migration.name);
 
 // Esegue le migrazioni non ancora eseguite. Restituisce i nomi di quelle eseguite ora.
 export function migrate() {

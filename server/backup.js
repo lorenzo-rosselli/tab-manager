@@ -5,7 +5,7 @@
 | - Copie automatiche del database nella cartella "Backup", accanto al database
 |   (Documenti\Tab Manager\Backup): prima di ogni aggiornamento e prima della disinstallazione.
 |   Si tengono le ultime KEEP copie. Le fa il comando "node server/cli.js backup" (server/cli.js).
-| - Backup completo da scaricare (pulsante nella Libreria): uno ZIP con tutti i brani in .docx,
+| - Backup completo da scaricare (menu Opzioni → "Scarica backup"): uno ZIP con tutti i brani in .docx,
 |   il database e le istruzioni per il ripristino.
 |
 | Le copie del database si fanno con "VACUUM INTO" di SQLite: una copia coerente anche se l'app è
@@ -79,16 +79,18 @@ function readme(songs, date) {
         `Tab Manager - backup del ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} alle ${pad(date.getHours())}:${pad(date.getMinutes())}`,
         '',
         'Contenuto:',
-        `- cartella Brani: i ${songs} brani dell'archivio in formato docx, da aprire o stampare anche senza Tab Manager;`,
+        `- cartella Brani: i ${songs} brani dell'archivio in formato .docx;`,
         "- database.sqlite: l'archivio completo di Tab Manager, con tutta la formattazione.",
         '',
-        'Per ripristinare i brani in Tab Manager (anche su un altro computer):',
+        'Per ripristinare i brani in Tab Manager: menu Opzioni > Ripristina backup, e scegli questo ZIP.',
+        '',
+        'Oppure, a mano (per esempio se passi a un altro computer):',
         '1. chiudi Tab Manager;',
         "2. apri la cartella Documenti\\Tab Manager (se non c'è, installa prima Tab Manager e aprilo una volta);",
         "3. copia qui il file database.sqlite di questo backup, al posto di quello che c'è già;",
         '4. riapri Tab Manager.',
         '',
-        'I .docx servono per leggere e stampare: Tab Manager non li sa rileggere. Per ripristinare serve database.sqlite.',
+        'Tab Manager non sa leggere file .docx. Per ripristinare serve database.sqlite.',
     ];
     return lines.join('\r\n') + '\r\n';
 }

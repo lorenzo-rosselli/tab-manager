@@ -14,6 +14,7 @@
 |   GET    /songs/:id/pdf        scarica il .pdf (lo crea Edge senza finestra, vedi pdf.js)
 |   GET    /songs/:id/print      pagina di stampa del foglio (aperta dal pulsante "Stampa")
 |   GET    /backup               scarica lo ZIP di backup (tutti i brani in .docx + database)
+|   POST   /backup/restore       ripristina un backup (ZIP o .sqlite nel corpo della richiesta; JSON)
 |   GET    /theme/sync           ricopia il tema del cookie nel file della finestrella di avvio (204)
 |   GET    /updates/check        cerca su GitHub una Release più nuova (JSON)
 |   POST   /updates/install      chiede di installare l'ultima Release (JSON)
@@ -24,10 +25,11 @@
 | _method (vedi methodOverride in app.js).
 */
 
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { syncTheme } from './app-theme.js';
 import { windowTitle } from './app-version.js';
 import { backupZip, zipName } from './backup.js';
+import { RestoreError, restoreBackup } from './restore.js';
 import { docxFilename, generateDocx } from './docx.js';
 import { flash, pullFlash } from './flash.js';
 import { generatePdf, pdfFilename } from './pdf.js';
@@ -208,6 +210,21 @@ export function routes() {
         const date = new Date();
         const buffer = await backupZip(date);
         res.attachment(zipName(date)).type('application/zip').send(buffer);
+    }));
+
+    // Ripristino: il file arriva così com'è nel corpo della richiesta (application/octet-stream), senza
+    // librerie per i form con file. Risposta JSON: { songs, redirect } oppure { error } (422).
+    router.post('/backup/restore', express.raw({ type: 'application/octet-stream', limit: '500mb' }), run(async (req, res) => {
+        try {
+            const { songs } = await restoreBackup(req.body);
+            flash(res, { status: `Backup ripristinato: ${songs} ${songs === 1 ? 'brano' : 'brani'}.` });
+            res.json({ songs, redirect: '/songs' });
+        } catch (error) {
+            if (error instanceof RestoreError) {
+                return res.status(422).json({ error: error.message });
+            }
+            throw error;
+        }
     }));
 
     router.get('/theme/sync', (req, res) => {

@@ -48,16 +48,16 @@ export function deleteButton(song) {
 </button>
 
 <div id="${id}" popover role="alertdialog" aria-labelledby="${id}-title"
-     class="m-auto h-fit w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 text-left text-gray-900 shadow-xl backdrop:bg-black/40 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:backdrop:bg-black/60">
+     class="m-auto h-fit w-full max-w-md rounded-lg border panel p-6 text-left shadow-xl backdrop:bg-black/40 dark:backdrop:bg-black/60">
     <h2 id="${id}-title" class="mb-2 text-lg font-semibold">Eliminare il brano?</h2>
     <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
-        ${song.artist} - ${song.title} verrà eliminato definitivamente.
+        "${song.artist} - ${song.title}" verrà eliminato definitivamente.
     </p>
 
     <div class="flex justify-end gap-2">
         <button type="button" popovertarget="${id}" popovertargetaction="hide"
                 title="Annulla" aria-label="Annulla"
-                class="cursor-pointer ${iconLink}">
+                class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-panel-hover hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">
             ${icon('x-mark')}
         </button>
 
@@ -97,7 +97,7 @@ export function printButton(song, classes = iconLink) {
 export function downloadMenu(song, buttonClasses = iconLink) {
     const id = `download-song-${song.id}`;
     const anchor = `--download-song-${song.id}`;
-    const item = 'flex rounded-md p-1 hover:bg-gray-100 dark:hover:bg-gray-700 *:size-10';
+    const item = 'flex rounded-md p-1 hover:bg-panel-hover *:size-12';
     return html`
 <button type="button" popovertarget="${id}" title="Scarica / esporta" aria-label="Scarica / esporta"
         style="anchor-name: ${anchor}" class="cursor-pointer ${buttonClasses}">
@@ -106,7 +106,7 @@ export function downloadMenu(song, buttonClasses = iconLink) {
 
 <div id="${id}" popover data-download-menu aria-label="Scarica / esporta"
      style="position-anchor: ${anchor}; inset: auto; position-area: bottom; margin: 4px 0; position-try-fallbacks: flip-block"
-     class="flex-col gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-lg open:flex dark:border-gray-700 dark:bg-gray-800">
+     class="flex-col gap-1 rounded-lg border panel p-1 shadow-lg open:flex">
     <a href="/songs/${song.id}/pdf" title="Scarica .pdf" aria-label="Scarica .pdf" class="${item}">${icon('file-pdf')}</a>
     <a href="/songs/${song.id}/docx" title="Scarica .docx" aria-label="Scarica .docx" class="${item}">${icon('file-docx')}</a>
 </div>`;
@@ -115,7 +115,7 @@ export function downloadMenu(song, buttonClasses = iconLink) {
 const chevron = (direction) => icon(direction === 'asc' ? 'chevron-up' : 'chevron-down');
 
 /*
-| Libreria: l'elenco dei brani, con ricerca, ordinamento e backup.
+| Libreria: l'elenco dei brani, con ricerca e ordinamento (il backup è nel menu Opzioni, server/views/layout.js).
 | data: { songs, search, sortParam, columns } (vedi routes.js).
 */
 export function indexPage({ songs, search, sortParam, columns }) {
@@ -212,13 +212,6 @@ export function indexPage({ songs, search, sortParam, columns }) {
                    class="${iconLink}">
                     ${icon('x-mark')}
                 </a>`}
-
-            <span class="mx-1 h-6 w-px bg-gray-300 dark:bg-gray-600" aria-hidden="true"></span>
-            <a href="/backup" title="Scarica backup completo della libreria: brani .docx + database"
-               aria-label="Scarica backup completo della libreria: brani .docx + database"
-               class="${iconLink}">
-                ${icon('archive-box')}
-            </a>
         </form>
     </div>
 
