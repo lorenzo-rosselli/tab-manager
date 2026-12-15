@@ -13,8 +13,8 @@
 |    dopo un'interruzione di pagina il blocco successivo va sempre su una pagina nuova;
 | 3. drawPages() disegna dietro al testo le pagine bianche, con il bordo tratteggiato dei margini.
 |
-| Nell'editor gli spazi sono "decorazioni" di Tiptap (resources/js/tab-editor.js): si vedono ma non fanno
-| parte del documento, quindi non finiscono né nel JSON né nel file .docx. Nell'anteprima (elemento con
+| Nell'editor gli spazi sono "decorazioni" di Tiptap (resources/js/tab-editor/page-break.js): si vedono
+| ma non fanno parte del documento, quindi non finiscono né nel JSON né nel file .docx. Nell'anteprima (elemento con
 | data-paginate) sono semplici <div> inseriti da questo file.
 | La posizione dei salti pagina è molto vicina a quella del file .docx, ma non garantita al millimetro:
 | il browser e i programmi che aprono il .docx misurano le righe in modo leggermente diverso.

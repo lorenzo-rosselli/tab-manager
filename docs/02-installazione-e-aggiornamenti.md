@@ -17,7 +17,7 @@
 
 ### Struttura della cartella del progetto
 - `server/`: il server dell'app (Node.js, moduli ES): `server.js` (avvio), `app.js` (Express), `routes.js` (rotte), `config.js`, `db.js` (archivio e migrazioni), `songs.js`, `instrument.js`, `tab-document.js`, `validation.js`, `flash.js`, `docx.js`, `pdf.js`, `backup.js`, `restore.js` (ripristino di un backup), `update-checker.js`, `update-notes.js`, `app-version.js`, `app-theme.js`, `vite.js`, `html.js`, `cli.js` (comandi per gli script di Windows); `server/views/` le pagine (`layout.js`, `songs.js`, `form.js`, `updates.js`, `restore.js`, `icons.js`); `server/icons/` le icone SVG;
-- `resources/`: i sorgenti delle pagine compilati da Vite: `css/app.css`, `js/app.js`, `js/tab-editor.js`, `js/column-select.js`, `js/tab-pages.js`;
+- `resources/`: i sorgenti delle pagine compilati da Vite: `css/app.css`, `js/app.js`, `js/tab-editor.js` (con i suoi pezzi nella cartella `js/tab-editor/`), `js/tab-pages.js`;
 - `public/`: icona dell'app (`favicon.svg`, `favicon.ico`) e, dopo `npm run build`, i file compilati in `public/build` (non su git);
 - `storage/app/private/`: piccoli file di stato scritti dall'app (tema per la finestrella di avvio, elenco delle Release, note dell'ultimo aggiornamento, richiesta di aggiornamento; non su git); `storage/logs/`: registro degli errori del server (`tab-manager.log`, non su git);
 - `database/`: solo un `.gitignore` (qui finirebbe l'archivio se mancasse `DB_DATABASE` nel `.env`);

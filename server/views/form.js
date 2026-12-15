@@ -8,15 +8,15 @@
 |   salvati); null altrimenti;
 | - errors: un messaggio per ogni campo sbagliato, mostrato sotto il campo.
 |   Con degli errori il form ha l'attributo data-unsaved: quello che contiene non è ancora salvato, e
-|   resources/js/tab-editor.js lo tratta come modificato (conferma di Annulla e del browser).
+|   resources/js/tab-editor/leave-guard.js lo tratta come modificato (conferma di Annulla e del browser).
 |
 | In cima c'è la riga con il titolo della pagina e, a destra, i pulsanti Salva e Annulla. Annulla
 | porta a un indirizzo fisso: la Libreria per un brano nuovo, l'anteprima per un brano in modifica
 | ("la pagina precedente", dopo un errore di validazione, sarebbe il form stesso). Se ci sono
-| modifiche non salvate, Annulla non esce subito: resources/js/tab-editor.js apre la finestra di
+| modifiche non salvate, Annulla non esce subito: resources/js/tab-editor/leave-guard.js apre la finestra di
 | conferma "discard-changes" (API Popover di HTML, come la conferma dell'eliminazione).
 | Con modifiche non salvate, anche Indietro (Alt+Freccia sinistra, tasto "indietro" del mouse) apre
-| "discard-changes", e Ricarica (F5, Ctrl+R) apre la finestra "reload-page" (vedi resources/js/tab-editor.js).
+| "discard-changes", e Ricarica (F5, Ctrl+R) apre la finestra "reload-page" (vedi resources/js/tab-editor/leave-guard.js).
 |
 | Il foglio è esattamente il file .docx che verrà scaricato:
 | - in alto la barra di formattazione: agisce sul testo selezionato (font, dimensione,
@@ -26,7 +26,8 @@
 |   se è scelto il numero di corde, una tabulatura vuota in fondo al foglio; "INS" accende e spegne
 |   la sovrascrittura (anche con il tasto Ins); l'ultimo accende e spegne la selezione a colonna.
 | Accanto all'etichetta "Tabulatura" l'icona "i" apre la finestra che spiega questi ultimi quattro pulsanti.
-| L'editor (Tiptap) è in resources/js/tab-editor.js e scrive il documento nel campo nascosto "tab".
+| L'editor (Tiptap) è in resources/js/tab-editor.js (con i suoi pezzi in resources/js/tab-editor/) e scrive
+| il documento nel campo nascosto "tab".
 */
 
 import { html } from '../html.js';
@@ -138,7 +139,7 @@ function palette(name, label, none, colors, barId) {
 | delle scorciatoie da tastiera della pagina e del foglio, poi i pulsanti aggiunti apposta per le
 | tabulature, nell'ordine della barra, dall'interruzione di pagina alla selezione a colonna. È un
 | <dialog> come "Info aggiornamenti" (server/views/updates.js): si apre con showModal()
-| (resources/js/tab-editor.js) e si chiude con la X, con Esc o cliccando fuori.
+| (resources/js/tab-editor/toolbar.js) e si chiude con la X, con Esc o cliccando fuori.
 */
 const HELP_ICON = 'flex size-8 shrink-0 items-center justify-center rounded bg-panel-hover text-gray-700 dark:text-gray-200';
 

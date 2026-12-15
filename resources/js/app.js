@@ -34,7 +34,7 @@
 |
 | Tasto Esc: nelle pagine con un elemento data-escape-to (l'anteprima del brano) porta a quell'indirizzo.
 | Se è aperta la finestra di conferma dell'eliminazione, Esc chiude solo quella.
-| Nel form Esc non fa uscire (si perderebbero le modifiche): chiude solo le tavolozze (resources/js/tab-editor.js).
+| Nel form Esc non fa uscire (si perderebbero le modifiche): chiude solo le tavolozze (resources/js/tab-editor/toolbar.js).
 |
 | Menu "Scarica / esporta": si apre e si chiude da solo (popover di HTML); qui si chiude dopo aver scelto
 | il formato.
@@ -441,7 +441,7 @@ document.addEventListener('click', (event) => {
 });
 
 // Ctrl+S (Cmd+S su Mac) non deve mai aprire la finestra "Salva con nome" del browser, in nessuna pagina.
-// Nelle pagine del form il tasto salva il brano (vedi resources/js/tab-editor.js).
+// Nelle pagine del form il tasto salva il brano (vedi resources/js/tab-editor/leave-guard.js).
 window.addEventListener('keydown', (event) => {
     if (event.key.toLowerCase() === 's' && (event.ctrlKey || event.metaKey) && !event.altKey) {
         event.preventDefault();
