@@ -75,7 +75,7 @@ export function layout(page, content) {
 
                         <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
 
-                        <a href="/backup" id="download-backup" title="Backup completo della libreria: brani .docx + database"
+                        <a href="/backup" id="download-backup"
                            class="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-700">
                             ${icon('archive-box')}
                             Scarica backup
