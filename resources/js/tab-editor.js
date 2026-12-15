@@ -10,9 +10,10 @@
 |     "Artista - Titolo"                       centrata, grassetto, 14 pt
 |     "Strumento: Basso - Nome del gruppo"     centrata, corsivo, 8 pt
 |        (solo le parti spuntate con "Mostra nel foglio"; senza spunte la riga non c'è)
-|   Seguono i campi del form finché non vengono modificate a mano nel foglio: ogni riga automatica
-|   ricorda il testo scritto in automatico (attributo autoText); se il testo nel foglio è diverso,
-|   vuol dire che è stata modificata e non viene più toccata.
+|   Seguono i campi del form. Il loro testo nel foglio non si può modificare (si può solo formattare
+|   dalla barra) e sopra di loro non si può scrivere: il foglio inizia sempre da lì (estensione AutoLine).
+|   Ogni riga ricorda il testo scritto in automatico (attributo autoText): nei brani salvati quando le
+|   righe si potevano ancora modificare a mano, una riga con un testo diverso resta com'è e non viene più toccata.
 | - Testo incollato (dal foglio stesso, da un documento .docx o da una pagina web): colori ed evidenziatori
 |   vengono riconosciuti e convertiti nella forma #RRGGBB; l'evidenziatore diventa il più vicino tra quelli
 |   ammessi dal formato .docx.
@@ -74,9 +75,135 @@ const STAFF_DASHES = 38; // trattini di ogni riga della tabulatura vuota ("G|" +
 const TAB_SIZE = 4; // il tasto Tab porta alla colonna successiva multipla di 4
 
 // Attributi in più sui paragrafi per riconoscere le righe automatiche.
-// keepOnSplit: false → andando a capo dentro una riga automatica, il nuovo paragrafo è normale.
+// keepOnSplit: false → andando a capo alla fine di una riga automatica, il nuovo paragrafo è normale.
+//
+// Righe automatiche bloccate: il loro testo lo scrive solo l'app (transazioni con il segno AUTO_META,
+// vedi syncAutoLines). Ogni altra modifica che cambierebbe il testo di una riga automatica, la toglierebbe,
+// o metterebbe qualcosa sopra di lei viene scartata (filterTransaction). La formattazione (segni e
+// allineamento) invece si può cambiare: non tocca il testo.
+// Perché "seleziona tutto" e poi scrivi / cancella / incolla / taglia funzioni ancora, prima di questi
+// comandi una selezione che parte dalle righe automatiche e va oltre viene accorciata: inizia sotto di loro.
+// Le righe automatiche incollate (copiate dal foglio) diventano righe normali.
+const AUTO_META = 'autoLines';
+
+// Firma delle righe automatiche: tipo e testo di ognuna, più quanti blocchi normali ci sono sopra la prima.
+function autoSignature(doc) {
+    const lines = [];
+    let above = 0;
+
+    doc.forEach((node) => {
+        if (node.attrs.auto) {
+            lines.push(`${node.attrs.auto}\u0000${node.textContent}`);
+        } else if (lines.length === 0) {
+            above += 1;
+        }
+    });
+
+    return { lines: lines.join('\u0001'), above: lines.length ? above : 0, count: lines.length };
+}
+
+// Fine delle righe automatiche in cima al foglio (0 se il foglio non inizia con una riga automatica).
+function autoEnd(doc) {
+    let end = 0;
+    let open = true;
+
+    doc.forEach((node, offset) => {
+        if (open && node.attrs.auto) {
+            end = offset + node.nodeSize;
+        } else {
+            open = false;
+        }
+    });
+
+    return end;
+}
+
+// Se la selezione parte dalle righe automatiche e va oltre, la fa iniziare subito sotto di loro.
+function clampToEditable(view) {
+    const { state } = view;
+    const { from, to, empty } = state.selection;
+    const end = autoEnd(state.doc);
+
+    if (empty || end === 0 || from >= end || to <= end) {
+        return;
+    }
+
+    view.dispatch(state.tr.setSelection(TextSelection.between(state.doc.resolve(end), state.doc.resolve(to))));
+}
+
 const AutoLine = Extension.create({
     name: 'autoLine',
+    priority: 1100, // i suoi controlli vengono prima di quelli della selezione a colonna e della sovrascrittura
+
+    addProseMirrorPlugins() {
+        return [new Plugin({
+            key: new PluginKey('autoLineLock'),
+
+            filterTransaction(tr, state) {
+                if (!tr.docChanged || tr.getMeta(AUTO_META)) {
+                    return true;
+                }
+
+                const before = autoSignature(state.doc);
+                const after = autoSignature(tr.doc);
+
+                return before.lines === after.lines && after.above <= before.above;
+            },
+
+            props: {
+                handleKeyDown(view, event) {
+                    if (['Backspace', 'Delete', 'Enter'].includes(event.key)) {
+                        clampToEditable(view);
+                    }
+
+                    return false;
+                },
+
+                handleTextInput(view, from, to, text) {
+                    const end = autoEnd(view.state.doc);
+
+                    if (end === 0 || from >= end || to <= end) {
+                        return false;
+                    }
+
+                    clampToEditable(view);
+                    const { selection } = view.state;
+                    view.dispatch(view.state.tr.insertText(text, selection.from, selection.to));
+
+                    return true;
+                },
+
+                handlePaste(view) {
+                    clampToEditable(view);
+
+                    return false;
+                },
+
+                handleDOMEvents: {
+                    cut(view) {
+                        clampToEditable(view);
+
+                        return false;
+                    },
+                },
+
+                // Le righe automatiche copiate dal foglio e incollate diventano righe normali.
+                transformPasted(slice) {
+                    const strip = (fragment) => {
+                        const nodes = [];
+                        fragment.forEach((node) => {
+                            const attrs = node.attrs?.auto ? { ...node.attrs, auto: null, autoText: null } : node.attrs;
+                            nodes.push(node.isText ? node : node.type.create(attrs, strip(node.content), node.marks));
+                        });
+
+                        return Fragment.from(nodes);
+                    };
+
+                    return new Slice(strip(slice.content), slice.openStart, slice.openEnd);
+                },
+            },
+        })];
+    },
 
     addGlobalAttributes() {
         return [{
@@ -1121,18 +1248,18 @@ if (element) {
         return found;
     }
 
-    function autoParagraph(kind, text) {
+    // Riga automatica nuova, oppure con il testo aggiornato: se la riga c'era già, tiene la formattazione
+    // scelta dalla barra (allineamento e segni del primo carattere).
+    function autoParagraph(kind, text, previous = null) {
         const { schema } = editor.state;
         const header = kind === 'header';
-        const marks = [
+        const marks = previous?.firstChild?.marks ?? [
             header ? schema.marks.bold.create() : schema.marks.italic.create(),
             schema.marks.textStyle.create({ fontSize: header ? '16pt' : '8pt' }),
         ];
+        const attrs = previous ? { ...previous.attrs, autoText: text } : { textAlign: 'center', auto: kind, autoText: text };
 
-        return schema.nodes.paragraph.create(
-            { textAlign: 'center', auto: kind, autoText: text },
-            schema.text(text, marks),
-        );
+        return schema.nodes.paragraph.create(attrs, schema.text(text, marks));
     }
 
     function syncAutoLines() {
@@ -1152,7 +1279,7 @@ if (element) {
                 if (text === '') {
                     tr.delete(existing.pos, existing.pos + existing.node.nodeSize);
                 } else if (text !== existing.node.attrs.autoText) {
-                    tr.replaceWith(existing.pos, existing.pos + existing.node.nodeSize, autoParagraph(kind, text));
+                    tr.replaceWith(existing.pos, existing.pos + existing.node.nodeSize, autoParagraph(kind, text, existing.node));
                 }
 
                 return;
@@ -1174,7 +1301,9 @@ if (element) {
         });
 
         if (tr.docChanged) {
-            editor.view.dispatch(tr);
+            // Scritta dall'app (passa il blocco delle righe automatiche) e fuori dalla cronologia di Annulla:
+            // Ctrl+Z annulla solo le modifiche fatte nel foglio, le righe seguono sempre i campi.
+            editor.view.dispatch(tr.setMeta(AUTO_META, true).setMeta('addToHistory', false));
         }
     }
 
@@ -1202,7 +1331,7 @@ if (element) {
     // non contano come una modifica. Non in onCreate: Tiptap lo chiama più tardi, a fotografia già presa.
     const openingTr = editor.state.tr;
     if (splitHardBreaks(openingTr)) {
-        editor.view.dispatch(openingTr.setMeta('addToHistory', false));
+        editor.view.dispatch(openingTr.setMeta('addToHistory', false).setMeta(AUTO_META, true));
     }
 
     /* ---------------- Annulla con modifiche non salvate ---------------- */
