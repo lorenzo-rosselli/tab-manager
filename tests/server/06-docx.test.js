@@ -46,7 +46,7 @@ describe('06 §1 Nomi dei file', () => {
         assert.doesNotMatch(songFilename(songData({ artist: 'A', title: 'Fine...  ' })), /[. ]$/);
     });
 
-    test('06 §1 songFilename: "tabulatura" se il nome resta vuoto (artista e titolo vuoti o fatti solo di caratteri non validi)', () => {
+    test('06 §1 songFilename: "tabulatura" se non resta nessuna lettera o cifra (artista e titolo vuoti o fatti solo di caratteri non validi)', () => {
         assert.equal(songFilename(songData({ artist: '', title: '' })), 'tabulatura');
         assert.equal(songFilename(songData({ artist: '???', title: '***' })), 'tabulatura');
     });

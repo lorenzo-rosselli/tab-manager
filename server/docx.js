@@ -94,7 +94,8 @@ export function docxFilename(song) {
 }
 
 // Nome dei file del brano senza estensione ("Artista - Titolo"), ripulito dai caratteri non validi per
-// Windows e dagli spazi doppi; "tabulatura" se resta vuoto. Lo usano il file .docx, il file .pdf e il backup.
+// Windows e dagli spazi doppi; "tabulatura" se non resta nessuna lettera o cifra (per esempio "-" con artista e
+// titolo fatti solo di caratteri non validi). Lo usano il file .docx, il file .pdf e il backup.
 // Al massimo FILENAME_MAX caratteri (Windows non accetta nomi oltre 255, e il backup aggiunge " (2)" e
 // l'estensione); dopo il taglio si tolgono anche punti e spazi finali, che Windows non accetta.
 const FILENAME_MAX = 150;
@@ -111,5 +112,5 @@ export function songFilename(song) {
         name += char;
     }
     name = name.replace(/[\s.]+$/, '');
-    return name !== '' ? name : 'tabulatura';
+    return /[\p{L}\p{N}]/u.test(name) ? name : 'tabulatura';
 }

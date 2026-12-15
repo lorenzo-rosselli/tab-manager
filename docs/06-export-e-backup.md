@@ -12,7 +12,7 @@ Il file .docx e il file .pdf sono **esattamente il contenuto del foglio**: non c
 ### `server/docx.js`
 - `generateDocx(song)`: crea il documento in memoria con la libreria **docx** (caricata la prima volta che serve) e restituisce il contenuto del file (Buffer): niente file temporanei.
 - `docxFilename(song)`: nome `Artista - Titolo.docx`, cioè `songFilename(song)` + `.docx`.
-- `songFilename(song)`: il nome dei file del brano senza estensione, `Artista - Titolo` (dai campi del brano), ripulito dai caratteri non validi per Windows (`\ / : * ? " < > |`) e dagli spazi doppi, **al massimo 150 caratteri** (`FILENAME_MAX`, contati come Windows: un'emoji vale 2; Windows non accetta nomi oltre 255 e il backup aggiunge " (2)" e l'estensione), senza punti e spazi finali; `tabulatura` se resta vuoto. Lo usano il file .docx, il file .pdf e il backup.
+- `songFilename(song)`: il nome dei file del brano senza estensione, `Artista - Titolo` (dai campi del brano), ripulito dai caratteri non validi per Windows (`\ / : * ? " < > |`) e dagli spazi doppi, **al massimo 150 caratteri** (`FILENAME_MAX`, contati come Windows: un'emoji vale 2; Windows non accetta nomi oltre 255 e il backup aggiunge " (2)" e l'estensione), senza punti e spazi finali; `tabulatura` se non resta nessuna lettera o cifra (per esempio artista e titolo fatti solo di caratteri non validi, che lascerebbero solo il trattino). Lo usano il file .docx, il file .pdf e il backup.
 
 ### Impaginazione del documento
 | Elemento | Formato |
@@ -52,7 +52,7 @@ L'archivio è indipendente dall'app: si può cancellare, riscaricare, aggiornare
 - **Backup da scaricare**: menu Opzioni → **"Scarica backup"** (vedi `04-pagine.md`, "Menu Opzioni"). Scarica `Tab Manager backup AAAA-MM-GG HH-MM.zip` con:
   - `Brani/Artista - Titolo.docx`: tutti i brani (per artista e titolo), come il download del singolo brano; con artista e titolo uguali si aggiunge " (2)", " (3)"…;
   - `database.sqlite`: l'archivio completo;
-  - `LEGGIMI.txt`: contenuto e istruzioni di ripristino.
+  - `LEGGIMI.txt`: contenuto e istruzioni di ripristino (a capo di Windows).
   
   I `.docx` servono per leggere e stampare (l'app non li sa rileggere); per ripristinare serve `database.sqlite`. Lo ZIP si crea in memoria con la libreria **fflate** (la stessa che la libreria `docx` usa per i file .docx), con i nomi dei file in UTF-8.
 - **Copie coerenti**: le copie del database si fanno con `VACUUM INTO` di SQLite, corrette anche se l'app sta scrivendo (una semplice copia del file potrebbe prenderne una versione a metà).

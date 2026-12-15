@@ -55,6 +55,7 @@ L'app **non cerca e non genera** le tabulature da sola. È l'utente che le scriv
 | ZIP di backup | **fflate** (licenza MIT) | Già usata dalla libreria `docx` |
 | Note delle Release | **markdown-it** (licenza MIT) | Markdown → HTML sicuro |
 | Compilazione | **Vite 8** con `@tailwindcss/vite`; **concurrently** per `npm run dev` | Solo per lo sviluppo e per `npm run build` |
+| Test (solo sviluppo) | `node:test` di Node per il server; **Playwright** (licenza Apache 2.0) con Microsoft Edge per l'interfaccia | Nella cartella `tests/`, esclusa dagli ZIP di GitHub; Playwright ha un `package.json` suo in `tests/ui` e non entra nelle librerie dell'app (vedi `02-installazione-e-aggiornamenti.md`) |
 | App desktop | **Microsoft Edge** in modalità app + script **PowerShell** | Finestra dedicata e collegamento sul desktop (vedi `02-installazione-e-aggiornamenti.md`); nessuna dipendenza in più |
 
 Le librerie `docx`, `fflate` e `markdown-it` si caricano solo la prima volta che servono (primo .docx, primo backup, prime note da mostrare): all'avvio il server carica solo Express e SQLite, e risponde in una frazione di secondo.

@@ -47,3 +47,29 @@ dell'ultimo aggiornamento, che dopo essere state mostrate si cancellano: sul com
 sono, perché si aggiorna con git).
 
 Il test del file .pdf parte solo su Windows (serve Microsoft Edge); altrove è segnato come saltato.
+
+## Test dell'interfaccia (`tests/ui`)
+
+Usano **Playwright** con il **Microsoft Edge già installato**: Playwright non scarica i suoi browser.
+Playwright sta solo in `tests/ui` (con il suo `package.json` e la sua cartella `node_modules`, circa
+20 MB): non entra nel `package.json` dell'app e non arriva agli utenti.
+
+Prima volta: nella cartella principale `npm install` e `npm run build`; poi, dalla cartella `tests/ui`:
+
+```
+npm install
+```
+
+Per lanciarli, dalla cartella `tests/ui` (dopo ogni modifica a `resources/` rifare prima `npm run build`):
+
+```
+npm test
+```
+
+Playwright avvia da solo un server dell'app sulla porta 8799 con un archivio temporaneo, nuovo a ogni
+esecuzione e cancellato alla fine; Edge parte senza finestra. I test girano uno alla volta.
+Per usare un altro browser (per esempio Chrome su Linux) si indica il programma nella variabile
+d'ambiente `TAB_MANAGER_BROWSER`.
+
+Le finestre degli aggiornamenti ("Cerca aggiornamenti", "Info aggiornamenti") non sono provate: chiamano
+GitHub.
