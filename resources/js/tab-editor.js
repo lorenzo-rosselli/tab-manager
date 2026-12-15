@@ -39,7 +39,7 @@
 |   sostituisce quello a destra del cursore invece di spingerlo avanti, così le righe della tabulatura
 |   restano allineate; Backspace rimette un trattino al posto del carattere cancellato e la barra
 |   spaziatrice scrive un trattino invece dello spazio.
-|   La scelta resta salvata nel browser (localStorage).
+|   Ogni volta che si apre il form parte spenta (come il pulsante della selezione a colonna).
 | - Una riga = un paragrafo: gli "a capo" del testo incollato (per esempio da una pagina web) o dei brani
 |   salvati prima diventano righe separate (estensione
 |   OneLinePerParagraph). Così la selezione a colonna funziona su qualsiasi testo.
@@ -71,7 +71,6 @@ import { ColumnSelect } from './column-select.js';
 const DEFAULT_FONT = 'Lucida Console';
 const DEFAULT_SIZE = 12;
 const STAFF_DASHES = 38; // trattini di ogni riga della tabulatura vuota ("G|" + 38 = 40 caratteri)
-const OVERWRITE_KEY = 'tab-manager-overwrite'; // dove il browser ricorda se la sovrascrittura è accesa
 const TAB_SIZE = 4; // il tasto Tab porta alla colonna successiva multipla di 4
 
 // Attributi in più sui paragrafi per riconoscere le righe automatiche.
@@ -389,15 +388,7 @@ const Overwrite = Extension.create({
     name: 'overwrite',
 
     addStorage() {
-        let enabled = false;
-
-        try {
-            enabled = window.localStorage.getItem(OVERWRITE_KEY) === '1';
-        } catch {
-            // browser senza localStorage: si parte spenti
-        }
-
-        return { enabled };
+        return { enabled: false }; // ogni volta che si apre il form la sovrascrittura parte spenta
     },
 
     onCreate() {
@@ -413,12 +404,6 @@ const Overwrite = Extension.create({
                     storage.enabled = !storage.enabled;
                     editor.view.dom.classList.toggle('is-overwrite', storage.enabled);
                     tr.setMeta('overwrite', storage.enabled); // la transazione aggiorna la barra
-
-                    try {
-                        window.localStorage.setItem(OVERWRITE_KEY, storage.enabled ? '1' : '0');
-                    } catch {
-                        // non si può ricordare la scelta: vale solo per questa pagina
-                    }
                 }
 
                 return true;
