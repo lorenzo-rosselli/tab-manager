@@ -18,7 +18,8 @@
 | C:\Program Files\nodejs). È un programma firmato: Smart App Control non lo blocca.
 |
 | Un solo avvio alla volta: un "lucchetto" di Windows (mutex) fa sì che cliccare più volte il
-| collegamento mentre l'app si sta avviando non apra altre finestre. Mentre si avvia compare subito
+| collegamento mentre l'app si sta avviando non apra altre finestre. Una sola finestra: se l'app è già
+| aperta, il collegamento non ne apre un'altra ma porta davanti quella che c'è. Mentre si avvia compare subito
 | una piccola finestra (splash.ps1) che dice cosa sta succedendo: "Tab Manager" con il
 | passaggio in corso. Si chiude quando si apre l'app.
 |
@@ -285,6 +286,19 @@ try {
     # più sotto, per sapere se accendere il server: un altro avvio non può accenderlo nel frattempo,
     # perché questo script tiene il lucchetto.
     $running = Test-Port '127.0.0.1' $port
+
+    # L'app è già aperta: niente seconda finestra. Si porta davanti quella che c'è (ripristinandola se è
+    # ridotta a icona) e lo script finisce. Se non si trova (per esempio si sta chiudendo proprio ora),
+    # si prosegue e se ne apre una nuova, come al primo avvio con il server già acceso.
+    if ($running) {
+        $appWindow = Get-AppWindow $null
+        if ($appWindow -ne [IntPtr]::Zero) {
+            Show-AppWindow $appWindow
+            Exit-Lock
+            exit 0
+        }
+    }
+
     if (-not $running) {
         $splash = Start-Splash 'Tab Manager'
     }
