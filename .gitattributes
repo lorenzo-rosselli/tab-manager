@@ -12,3 +12,6 @@
 # File binari
 *.ico binary
 *.sqlite binary
+
+# Test: solo per lo sviluppo, esclusi dagli ZIP di GitHub (installazione e aggiornamenti automatici)
+/tests export-ignore

@@ -1,0 +1,8 @@
+{
+    "private": true,
+    "type": "module",
+    "description": "Test di Tab Manager: solo per lo sviluppo, esclusi dagli ZIP di GitHub (vedi ../.gitattributes).",
+    "scripts": {
+        "test": "node --test --disable-warning=ExperimentalWarning \"server/*.test.js\""
+    }
+}
