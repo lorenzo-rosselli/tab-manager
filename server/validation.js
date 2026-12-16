@@ -6,8 +6,9 @@
 |   artist, title     obbligatori, testo, al massimo 255 caratteri
 |   band              facoltativo, testo, al massimo 255 caratteri
 |   instrument        obbligatorio, uno dei valori di instrument.js (bass, guitar, voice, chords)
-|   strings           facoltativo, solo i numeri di corde dello strumento scelto (basso 4 o 5,
-|                     chitarra 6; con la voce, con voce + accordi o con uno strumento non valido nessuno)
+|   tuning            facoltativo, solo le accordature dello strumento scelto (instrument.js); senza, quella
+|                     proposta (la standard del primo numero di corde); con la voce, con voce + accordi o con
+|                     uno strumento non valido nessuna. Il numero di corde (strings) viene dall'accordatura.
 |   show_instrument,
 |   show_band         obbligatori, sì o no (la spunta, preceduta da un campo nascosto con 0)
 |   tab               obbligatorio, JSON valido, con almeno un carattere nel foglio
@@ -17,10 +18,10 @@
 | I messaggi sono in italiano, con il nome del campo come lo vede l'utente.
 */
 
-import { defaultStrings, findInstrument, instrumentStrings } from './instrument.js';
+import { defaultTuning, findInstrument, findTuning } from './instrument.js';
 import { hasText } from './tab-document.js';
 
-const FIELDS = ['artist', 'title', 'band', 'instrument', 'strings', 'show_instrument', 'show_band', 'tab'];
+const FIELDS = ['artist', 'title', 'band', 'instrument', 'tuning', 'show_instrument', 'show_band', 'tab'];
 
 // Nomi dei campi nei messaggi.
 const ATTRIBUTES = {
@@ -28,7 +29,7 @@ const ATTRIBUTES = {
     artist: 'artista originale',
     band: 'il mio gruppo',
     instrument: 'strumento',
-    strings: 'numero di corde',
+    tuning: 'accordatura',
     show_instrument: 'mostra strumento',
     show_band: 'mostra gruppo',
     tab: 'tabulatura',
@@ -100,8 +101,8 @@ export function validateSong(input) {
         fail('instrument', 'in');
     }
 
-    if (input.strings !== null && !instrumentStrings(input.instrument).map(String).includes(String(input.strings))) {
-        fail('strings', 'in');
+    if (input.tuning !== null && !findTuning(input.instrument, String(input.tuning))) {
+        fail('tuning', 'in');
     }
 
     for (const field of ['show_instrument', 'show_band']) {
@@ -131,6 +132,11 @@ export function validateSong(input) {
         return { errors, data: null };
     }
 
+    // Senza accordatura (con la voce il menu è disattivato e il browser non la invia) si usa quella proposta
+    // per lo strumento: basso 4 corde standard, chitarra 6 corde standard, voce nessuna. Così in modifica non
+    // resta quella vecchia. Il numero di corde è quello dell'accordatura.
+    const tuning = input.tuning !== null ? findTuning(input.instrument, String(input.tuning)) : defaultTuning(input.instrument);
+
     return {
         errors,
         data: {
@@ -138,10 +144,8 @@ export function validateSong(input) {
             title: input.title,
             band: input.band,
             instrument: input.instrument,
-            // Senza numero di corde (con la voce il menu è disattivato e il browser non lo invia) si usa
-            // quello proposto per lo strumento: basso 4, chitarra 6, voce nessuno. Così in modifica non
-            // resta il numero vecchio.
-            strings: input.strings !== null ? Number(input.strings) : defaultStrings(input.instrument),
+            strings: tuning?.strings ?? null,
+            tuning: tuning?.key ?? null,
             show_instrument: ['1', 'true'].includes(String(input.show_instrument)),
             show_band: ['1', 'true'].includes(String(input.show_band)),
             tab: doc,

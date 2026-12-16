@@ -4,7 +4,7 @@
 |--------------------------------------------------------------------------
 | Fa parte dell'editor del foglio (resources/js/tab-editor.js).
 |   "Artista - Titolo"                       centrata, grassetto, 16 pt
-|   "Strumento: Basso - Nome del gruppo"     centrata, corsivo, 8 pt
+|   "Strumento: Basso (4 corde, Standard: G D A E) - Nome del gruppo"   centrata, corsivo, 8 pt
 |      (solo le parti spuntate con "Mostra nel foglio"; senza spunte la riga non c'è)
 | - AutoLine (estensione): attributi auto / autoText dei paragrafi e blocco del testo. Il testo delle righe
 |   lo scrive solo l'app: non si può modificare (si può solo formattare dalla barra) e sopra di loro non si
@@ -178,12 +178,15 @@ export function setupAutoLines(editor, fields) {
     // Testo che ogni riga automatica dovrebbe avere ora ('' = la riga non deve esserci).
     function expectedTexts() {
         const instrumentLabel = fields.instrument.options[fields.instrument.selectedIndex]?.text.trim() ?? '';
+        // Accordatura scelta, accanto allo strumento: "Basso (4 corde, Drop D: G D A D)"; la voce non ne ha.
+        const tuning = fields.tuning && !fields.tuning.disabled ? fields.tuning.selectedOptions[0]?.dataset.description : '';
+        const instrument = tuning ? `${instrumentLabel} (${tuning})` : instrumentLabel;
 
         return {
             header: [fields.artist.value.trim(), fields.title.value.trim()].filter(Boolean).join(' - '),
-            // "Strumento: Basso - Nome del gruppo", oppure solo una delle due parti
+            // "Strumento: Basso (4 corde, Standard: G D A E) - Nome del gruppo", oppure solo una delle due parti
             info: [
-                fields.showInstrument.checked ? `Strumento: ${instrumentLabel}` : '',
+                fields.showInstrument.checked ? `Strumento: ${instrument}` : '',
                 fields.showBand.checked ? fields.band.value.trim() : '',
             ].filter(Boolean).join(' - '),
         };
@@ -216,7 +219,9 @@ export function setupAutoLines(editor, fields) {
         return schema.nodes.paragraph.create(attrs, schema.text(text, marks));
     }
 
-    function syncAutoLines() {
+    // opening = true (apertura del form): si aggiorna solo il testo delle righe che ci sono già, senza
+    // aggiungerne o toglierne (i brani salvati senza righe automatiche restano come sono).
+    function syncAutoLines({ opening = false } = {}) {
         const expected = expectedTexts();
         const tr = editor.state.tr;
 
@@ -231,6 +236,7 @@ export function setupAutoLines(editor, fields) {
                     return; // modificata a mano: resta com'è
                 }
                 if (text === '') {
+                    if (opening) return;
                     tr.delete(existing.pos, existing.pos + existing.node.nodeSize);
                 } else if (text !== existing.node.attrs.autoText) {
                     tr.replaceWith(existing.pos, existing.pos + existing.node.nodeSize, autoParagraph(kind, text, existing.node));
@@ -239,7 +245,7 @@ export function setupAutoLines(editor, fields) {
                 return;
             }
 
-            if (text === '') {
+            if (text === '' || opening) {
                 return;
             }
 
@@ -261,6 +267,11 @@ export function setupAutoLines(editor, fields) {
         }
     }
 
-    ['title', 'artist', 'band'].forEach((name) => fields[name].addEventListener('input', syncAutoLines));
-    [fields.instrument, fields.showInstrument, fields.showBand].forEach((field) => field.addEventListener('change', syncAutoLines));
+    ['title', 'artist', 'band'].forEach((name) => fields[name].addEventListener('input', () => syncAutoLines()));
+    [fields.instrument, fields.tuning, fields.showInstrument, fields.showBand].forEach((field) => field?.addEventListener('change', () => syncAutoLines()));
+
+    // All'apertura le righe che ci sono già si allineano ai campi (per esempio l'accordatura accanto allo
+    // strumento nei brani salvati prima): è una preparazione, non conta come modifica (tab-editor.js prende
+    // la "fotografia" del form dopo).
+    syncAutoLines({ opening: true });
 }

@@ -40,7 +40,7 @@ export async function createSong(request, fields = {}) {
     const response = await request.post('/songs', {
         form: {
             artist, title, band: fields.band ?? '', instrument: fields.instrument ?? 'bass',
-            strings: fields.strings ?? '4', show_instrument: fields.show_instrument ?? '0', show_band: fields.show_band ?? '0',
+            tuning: fields.tuning ?? '4-standard', show_instrument: fields.show_instrument ?? '0', show_band: fields.show_band ?? '0',
             tab: JSON.stringify(tab),
         },
         maxRedirects: 0,

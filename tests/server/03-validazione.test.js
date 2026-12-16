@@ -13,6 +13,8 @@ const error = (overrides, field) => {
     const value = validate(overrides).errors[field];
     return Array.isArray(value) ? value[0] : value;
 };
+// Numero di corde e accordatura dei dati pronti per l'archivio.
+const pick = (data) => ({ strings: data.strings, tuning: data.tuning });
 
 describe('03 §3 Pulizia dei campi (cleanInput)', () => {
     test('03 §3 con un nome ripetuto vale l\'ultimo (campo nascosto 0 + spunta 1)', () => {
@@ -53,24 +55,33 @@ describe('03 §3 Regole (validateSong)', () => {
         assert.equal(error({ instrument: '' }, 'instrument'), 'Il campo strumento è obbligatorio.');
         assert.equal(error({ instrument: 'piano' }, 'instrument'), 'Il valore scelto per strumento non è valido.');
         for (const value of ['bass', 'guitar', 'voice', 'chords']) {
-            const strings = { bass: '4', guitar: '6' }[value] ?? '';
-            assert.equal(error({ instrument: value, strings }, 'instrument'), undefined, value);
+            const tuning = { bass: '4-standard', guitar: '6-standard' }[value] ?? '';
+            assert.equal(error({ instrument: value, tuning }, 'instrument'), undefined, value);
         }
     });
 
-    test('03 §3 numero di corde: solo quelli dello strumento (basso 4 o 5, chitarra 6)', () => {
-        assert.equal(error({ instrument: 'bass', strings: '5' }, 'strings'), undefined);
-        assert.equal(error({ instrument: 'bass', strings: '6' }, 'strings'), 'Il valore scelto per numero di corde non è valido.');
-        assert.equal(error({ instrument: 'guitar', strings: '4' }, 'strings'), 'Il valore scelto per numero di corde non è valido.');
-        assert.equal(error({ instrument: 'voice', strings: '4' }, 'strings'), 'Il valore scelto per numero di corde non è valido.');
-        assert.equal(error({ instrument: 'piano', strings: '4' }, 'strings'), 'Il valore scelto per numero di corde non è valido.');
+    test('03 §3 accordatura: solo quelle dello strumento scelto', () => {
+        const wrong = 'Il valore scelto per accordatura non è valido.';
+        assert.equal(error({ instrument: 'bass', tuning: '5-drop-a' }, 'tuning'), undefined);
+        assert.equal(error({ instrument: 'guitar', tuning: '6-open-g' }, 'tuning'), undefined);
+        assert.equal(error({ instrument: 'bass', tuning: '6-standard' }, 'tuning'), undefined);
+        assert.equal(error({ instrument: 'guitar', tuning: '7-drop-a' }, 'tuning'), undefined);
+        assert.equal(error({ instrument: 'bass', tuning: '6-open-g' }, 'tuning'), wrong);
+        assert.equal(error({ instrument: 'bass', tuning: '7-drop-a' }, 'tuning'), wrong);
+        assert.equal(error({ instrument: 'guitar', tuning: '4-drop-d' }, 'tuning'), wrong);
+        assert.equal(error({ instrument: 'voice', tuning: '4-standard' }, 'tuning'), wrong);
+        assert.equal(error({ instrument: 'piano', tuning: '4-standard' }, 'tuning'), wrong);
+        assert.equal(error({ instrument: 'bass', tuning: 'G D A E' }, 'tuning'), wrong);
     });
 
-    test('03 §3 senza numero di corde si usa quello proposto (basso 4, chitarra 6, voce nessuno)', () => {
-        assert.equal(validate({ instrument: 'bass', strings: '' }).data.strings, 4);
-        assert.equal(validate({ instrument: 'guitar', strings: '' }).data.strings, 6);
-        assert.equal(validate({ instrument: 'voice', strings: '' }).data.strings, null);
-        assert.equal(validate({ instrument: 'chords', strings: undefined }).data.strings, null);
+    test('03 §3 il numero di corde viene dall\'accordatura; senza accordatura la standard proposta (basso 4, chitarra 6, voce nessuna)', () => {
+        assert.deepEqual(pick(validate({ instrument: 'bass', tuning: '5-drop-a' }).data), { strings: 5, tuning: '5-drop-a' });
+        assert.deepEqual(pick(validate({ instrument: 'bass', tuning: '' }).data), { strings: 4, tuning: '4-standard' });
+        assert.deepEqual(pick(validate({ instrument: 'guitar', tuning: '' }).data), { strings: 6, tuning: '6-standard' });
+        assert.deepEqual(pick(validate({ instrument: 'voice', tuning: '' }).data), { strings: null, tuning: null });
+        assert.deepEqual(pick(validate({ instrument: 'chords', tuning: undefined }).data), { strings: null, tuning: null });
+        // Un vecchio campo "strings" non conta più: decide l'accordatura.
+        assert.deepEqual(pick(validate({ instrument: 'bass', tuning: '4-drop-c', strings: '5' }).data), { strings: 4, tuning: '4-drop-c' });
     });
 
     test('03 §3 le spunte sono obbligatorie e valgono sì o no (0, 1, true, false)', () => {
@@ -95,7 +106,7 @@ describe('03 §3 Regole (validateSong)', () => {
     });
 
     test('03 §3 per ogni campo un solo errore, il primo che non va', () => {
-        const errors = validate({ artist: '', tab: '', show_band: 'forse', instrument: 'piano', strings: '4' }).errors;
+        const errors = validate({ artist: '', tab: '', show_band: 'forse', instrument: 'piano', tuning: '4-standard' }).errors;
         for (const [field, value] of Object.entries(errors)) {
             assert.equal(typeof value, 'string', `${field}: un solo messaggio`);
         }

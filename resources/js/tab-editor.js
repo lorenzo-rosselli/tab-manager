@@ -49,6 +49,7 @@ if (element) {
         artist: form.elements.artist,
         band: form.elements.band,
         instrument: form.elements.instrument,
+        tuning: form.elements.tuning,
         showInstrument: document.getElementById('show_instrument'),
         showBand: document.getElementById('show_band'),
     };

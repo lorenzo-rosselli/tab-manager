@@ -8,10 +8,15 @@
 ## 1. Modello dati
 
 ### Cosa fa
-- Ogni brano ha: **artista originale** (chi ha fatto il brano), **titolo**, **il mio gruppo** (la band con cui lo suona l'utente, facoltativo), **strumento** (Basso, Chitarra, Voce, Voce + Accordi), **numero di corde** (4 o 5 per il basso, 6 per la chitarra, nessuno per voce e voce + accordi), due spunte per **scrivere strumento e gruppo nel foglio**, il **foglio** e le date di creazione e dell'ultimo salvataggio.
+- Ogni brano ha: **artista originale** (chi ha fatto il brano), **titolo**, **il mio gruppo** (la band con cui lo suona l'utente, facoltativo), **strumento** (Basso, Chitarra, Voce, Voce + Accordi), **accordatura** (con il suo numero di corde; nessuna per voce e voce + accordi), due spunte per **scrivere strumento e gruppo nel foglio**, il **foglio** e le date di creazione e dell'ultimo salvataggio.
 - La "Data ultimo aggiornamento" cambia solo quando un salvataggio cambia davvero qualcosa: salvare senza modifiche non sposta il brano in cima all'elenco.
 - Le modifiche alla struttura dell'archivio non fanno mai perdere i brani: ogni modifica si esegue una volta sola, tutta o niente.
-- Accordature standard, dalla corda più acuta alla più grave (l'ordine delle righe di una tabulatura): basso a 4 corde `G D A E`, a 5 corde `G D A E B`; chitarra `e B G D A E` (la "e" minuscola è il Mi acuto).
+- **Accordature**, dalla corda più acuta alla più grave (l'ordine delle righe di una tabulatura), con i diesis; sulla chitarra la corda più acuta è in minuscolo ("e" = Mi acuto). La prima di ogni numero di corde è la standard, che è anche quella proposta:
+  - basso a 4 corde: Standard `G D A E`, Drop D `G D A D`, Mezzo tono sotto `F# C# G# D#`, Un tono sotto `F C G D`, Drop C `F C G C`;
+  - basso a 5 corde: Standard `G D A E B`, Mezzo tono sotto `F# C# G# D# A#`, Drop A `G D A E A`, Con il Do acuto `C G D A E`;
+  - basso a 6 corde: Standard `C G D A E B`;
+  - chitarra a 6 corde: Standard `e B G D A E`, Drop D `e B G D A D`, Mezzo tono sotto `d# A# F# C# G# D#`, Un tono sotto `d A F C G D`, Drop C `d A F C G C`, Drop C# `d# A# F# C# G# C#`, DADGAD `d A G D A D`, Open G `d B G D G D`, Open D `d A F# D A D`;
+  - chitarra a 7 corde: Standard `e B G D A E B`, Drop A `e B G D A E A`.
 - La formattazione ammessa nel foglio: font **monospaziati** (`Lucida Console`, `Courier New`, `Consolas`, così le colonne restano allineate), dimensioni 8, 9, 10, 11, 12, 14, 16, 18, 20 pt, allineamento a sinistra, centrato o a destra, qualsiasi colore del testo e sei colori di evidenziatore (giallo, verde, turchese, rosa, rosso, grigio chiaro). Il testo senza formato proprio è Lucida Console 12 pt.
 
 ### Come è fatta
@@ -29,17 +34,19 @@
 | `show_band` | `tinyint(1)`, predefinito `0` | sì | Gruppo nella seconda riga del foglio |
 | `tab` | `text` | sì | Il foglio, documento JSON di Tiptap (vedi `05-foglio-ed-editor.md`, §1) |
 | `created_at` / `updated_at` | `datetime` | auto | In **UTC**, forma `AAAA-MM-GG HH:MM:SS`; nelle pagine in ora locale |
-| `strings` | `integer`, può essere vuoto | no | Numero di corde |
+| `strings` | `integer`, può essere vuoto | no | Numero di corde (quello dell'accordatura) |
+| `tuning` | `varchar`, può essere vuoto | no | Accordatura: chiave di `server/instrument.js` (`4-standard`, `6-drop-d`…) |
 
 **Migrazioni** (`server/db.js`): ognuna ha un nome ed è eseguita una volta sola dentro una transazione; la tabella `migrations` (`id`, `migration`, `batch`) ricorda quelle eseguite. Le eseguono `node server/cli.js migrate` (installazione e aggiornamenti) e l'avvio del server. Si aggiungono sempre **in fondo all'elenco**, mai cambiando quelle esistenti:
 1. `2026_11_24_182440_create_songs_table`: crea la tabella `songs` (senza `strings`);
 2. `2026_11_25_150000_add_strings_to_songs_table`: aggiunge `strings` (se manca);
 3. `2026_11_26_150000_keep_existing_songs_at_10pt`: scrive `"10pt"` sul testo dei brani salvati quando il predefinito era 10 pt (testo senza dimensione propria e righe vuote senza formato), così restano identici ora che il predefinito è 12 pt; cambia solo `tab`, non `updated_at`;
-4. `2026_12_13_000000_drop_unused_tables`: toglie le tabelle di servizio della vecchia versione in PHP (`users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`; nessuna contiene brani) e le loro righe in `migrations`.
+4. `2026_12_13_000000_drop_unused_tables`: toglie le tabelle di servizio della vecchia versione in PHP (`users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`; nessuna contiene brani) e le loro righe in `migrations`;
+5. `2026_12_16_000000_add_tuning_to_songs_table`: aggiunge `tuning` (se manca) e la scrive ai brani di basso e chitarra con il numero di corde: l'accordatura standard di quel numero (`strings || '-standard'`), quella che il foglio usava, così per loro non cambia niente; non cambia `updated_at`.
 
 La connessione (`db()`) si apre la prima volta che serve, con `PRAGMA foreign_keys = ON` e `busy_timeout = 5000`; `transaction(fn)` esegue più operazioni insieme; `timestamp()` dà l'ora attuale in UTC. `closeDb()` la chiude (ripristino del backup). La tabella `sqlite_sequence` la gestisce SQLite.
 
-**Brani** (`server/songs.js`): un brano letto è un oggetto con `id`, `artist`, `title`, `band`, `instrument`, `strings` (numero o null), `show_instrument` e `show_band` (vero/falso), `tab` (già decodificato; null se illeggibile), `created_at`, `updated_at`. Funzioni: `findSong(id)` (null se l'id non è un numero o il brano non c'è), `listSongs({ search, sorts })` (vedi §2), `allSongs()` (per artista e titolo, per il backup), `createSong(data)` (restituisce l'id), `updateSong(song, data)` (cambia `updated_at` solo se è cambiato qualcosa), `deleteSong(id)`. Per i brani selezionati nella Libreria (§2): `findSongs(ids)` (nell'ordine degli id, cioè di selezione; id doppi, non numerici o inesistenti ignorati), `deleteSongs(ids)` (un'istruzione sola: o tutti o nessuno; restituisce quanti ne ha eliminati), `songIds()` (gli id di tutti i brani). Gli id passano come un solo parametro JSON (`IN (SELECT value FROM json_each(?))`), senza limite al loro numero. Tutte le query usano parametri (`?`). Costanti usate dal form, dalla lettura del foglio e dal file .docx: `FONTS`, `FONT_SIZES`, `ALIGNMENTS` (`left` / `center` / `right` con le etichette "Allinea a sinistra", "Centra", "Allinea a destra"), `TEXT_COLORS` (la tavolozza della barra: rosso scuro, rosso, arancione, verde, azzurro, blu, blu scuro, viola, grigio; senza colore = "Automatico"), `HIGHLIGHTS` (colore → [nome, nome nel formato .docx: `yellow`, `green`, `cyan`, `magenta`, `red`, `lightGray`], perché il .docx ammette solo una tavolozza fissa), `DEFAULT_FONT`, `DEFAULT_FONT_SIZE` (12), `SORTABLE` (§2).
+**Brani** (`server/songs.js`): un brano letto è un oggetto con `id`, `artist`, `title`, `band`, `instrument`, `strings` (numero o null), `tuning` (chiave o null), `show_instrument` e `show_band` (vero/falso), `tab` (già decodificato; null se illeggibile), `created_at`, `updated_at`. Funzioni: `findSong(id)` (null se l'id non è un numero o il brano non c'è), `listSongs({ search, sorts })` (vedi §2), `allSongs()` (per artista e titolo, per il backup), `createSong(data)` (restituisce l'id), `updateSong(song, data)` (cambia `updated_at` solo se è cambiato qualcosa), `deleteSong(id)`. Per i brani selezionati nella Libreria (§2): `findSongs(ids)` (nell'ordine degli id, cioè di selezione; id doppi, non numerici o inesistenti ignorati), `deleteSongs(ids)` (un'istruzione sola: o tutti o nessuno; restituisce quanti ne ha eliminati), `songIds()` (gli id di tutti i brani). Gli id passano come un solo parametro JSON (`IN (SELECT value FROM json_each(?))`), senza limite al loro numero. Tutte le query usano parametri (`?`). Costanti usate dal form, dalla lettura del foglio e dal file .docx: `FONTS`, `FONT_SIZES`, `ALIGNMENTS` (`left` / `center` / `right` con le etichette "Allinea a sinistra", "Centra", "Allinea a destra"), `TEXT_COLORS` (la tavolozza della barra: rosso scuro, rosso, arancione, verde, azzurro, blu, blu scuro, viola, grigio; senza colore = "Automatico"), `HIGHLIGHTS` (colore → [nome, nome nel formato .docx: `yellow`, `green`, `cyan`, `magenta`, `red`, `lightGray`], perché il .docx ammette solo una tavolozza fissa), `DEFAULT_FONT`, `DEFAULT_FONT_SIZE` (12), `SORTABLE` (§2).
 
 **Foglio lato server** (`server/tab-document.js`):
 - `emptyDocument()`: un paragrafo vuoto;
@@ -48,7 +55,7 @@ La connessione (`db()`) si apre la prima volta che serve, con `PRAGMA foreign_ke
 - `hasText(doc)`: vero se c'è almeno un carattere che non sia uno spazio;
 - `toHtml(doc)`: HTML per l'anteprima e la stampa, con l'escaping di tutto il testo e solo valori ammessi negli stili. Prima di un paragrafo con `pageBreakBefore` scrive `<div class="tab-page-break" data-page-break>`; un paragrafo vuoto diventa `<p><br></p>` con il suo font e la sua dimensione.
 
-**Strumenti** (`server/instrument.js`): `INSTRUMENTS` (Basso `bass`, Chitarra `guitar`, Voce `voice`, Voce + Accordi `chords`), ognuno con `value`, `label` e `tunings` (numero di corde → accordatura). Funzioni: `findInstrument`, `instrumentLabel`, `instrumentStrings` (`[4, 5]`, `[6]`, `[]`), `defaultStrings` (il primo: basso 4, chitarra 6, voce null). È l'unico punto in cui sono elencati strumenti e corde: menu del form, validazione, ricerca ed elenco li leggono da qui.
+**Strumenti** (`server/instrument.js`): `INSTRUMENTS` (Basso `bass`, Chitarra `guitar`, Voce `voice`, Voce + Accordi `chords`), ognuno con `value`, `label` e `tunings`: l'elenco delle accordature nell'ordine del menu, ognuna con `key` (`"4-drop-d"`: numero di corde e nome, unica per strumento), `strings`, `name` e `notes` (`['G', 'D', 'A', 'D']`). Funzioni: `findInstrument`, `instrumentLabel`, `findTuning(strumento, chiave)` (null se non è di quello strumento), `defaultTuning` (la prima: basso 4 corde standard, chitarra 6 corde standard, voce null), `tuningGroups` (le accordature raggruppate per numero di corde, con l'intestazione "4 corde"), `tuningLabel` (voce del menu sotto il suo gruppo: "Drop D (G D A D)") e `tuningDescription` (accanto allo strumento nel foglio: "4 corde, Drop D: G D A D"). È l'unico punto in cui sono elencati strumenti e accordature: menu del form, validazione, ricerca ed elenco li leggono da qui.
 
 ---
 
@@ -110,16 +117,16 @@ La connessione (`db()`) si apre la prima volta che serve, con `PRAGMA foreign_ke
 | Artista originale, titolo | obbligatori, testo, al massimo 255 caratteri |
 | Il mio gruppo | facoltativo, testo, al massimo 255 caratteri |
 | Strumento | obbligatorio, uno dei quattro strumenti |
-| Numero di corde | facoltativo, solo quelli dello strumento scelto (basso 4 o 5, chitarra 6); con voce, voce + accordi o uno strumento non valido, nessuno |
+| Accordatura | facoltativa, solo quelle dello strumento scelto; con voce, voce + accordi o uno strumento non valido, nessuna |
 | Mostra strumento, mostra gruppo | obbligatori, sì o no |
 | Tabulatura | obbligatoria: un foglio valido con almeno un carattere che non sia uno spazio |
 
 - Gli spazi all'inizio e alla fine dei testi si tolgono; un testo vuoto vale come non compilato. I caratteri si contano come lettere (anche quelle accentate valgono uno).
 - Per ogni campo si mostra il **primo** errore, sotto il campo (per tabulatura, mostra gruppo e mostra strumento sotto il foglio).
-- Se il numero di corde non arriva, vale quello proposto per lo strumento (basso 4, chitarra 6); con voce e voce + accordi resta vuoto, anche in modifica.
-- Messaggi in italiano, con il nome del campo come lo vede l'utente (artista originale, titolo, il mio gruppo, strumento, numero di corde, mostra strumento, mostra gruppo, tabulatura): "Il campo :attribute è obbligatorio.", "Il campo :attribute deve essere un testo.", "Il valore scelto per :attribute non è valido.", "Il campo :attribute deve essere sì o no.", "Il contenuto di :attribute non è valido." (JSON non valido), "Il campo :attribute non può superare :max caratteri.".
+- Se l'accordatura non arriva, vale quella proposta per lo strumento (basso 4 corde standard, chitarra 6 corde standard); con voce e voce + accordi resta vuota, anche in modifica. Il numero di corde è sempre quello dell'accordatura.
+- Messaggi in italiano, con il nome del campo come lo vede l'utente (artista originale, titolo, il mio gruppo, strumento, accordatura, mostra strumento, mostra gruppo, tabulatura): "Il campo :attribute è obbligatorio.", "Il campo :attribute deve essere un testo.", "Il valore scelto per :attribute non è valido.", "Il campo :attribute deve essere sì o no.", "Il contenuto di :attribute non è valido." (JSON non valido), "Il campo :attribute non può superare :max caratteri.".
 
 ### Come è fatta
 - `server/validation.js`, usata per un brano nuovo e per una modifica.
 - `cleanInput`: con un nome ripetuto (campo nascosto `0` + spunta `1`) vale l'ultimo; testi senza spazi all'inizio e alla fine; testo vuoto → null. È anche ciò che il form mostra di nuovo se la validazione non riesce.
-- `validateSong`: regole della tabella; `instrument` tra i valori di `INSTRUMENTS`; spunte con `0`, `1`, `true`, `false`; `tab` JSON valido e con `hasText`. Dati pronti per l'archivio solo senza errori: `tab` decodificato, spunte vero/falso, `strings` uguale a `defaultStrings()` se non è arrivato (con voce e voce + accordi il menu è disattivato e il browser non lo invia: diventa null).
+- `validateSong`: regole della tabella; `instrument` tra i valori di `INSTRUMENTS`; spunte con `0`, `1`, `true`, `false`; `tab` JSON valido e con `hasText`. Dati pronti per l'archivio solo senza errori: `tab` decodificato, spunte vero/falso, `tuning` (la chiave scelta, o quella di `defaultTuning()` se non è arrivata: con voce e voce + accordi il menu è disattivato e il browser non la invia, quindi diventa null) e `strings` dall'accordatura.

@@ -11,7 +11,7 @@
 - Il foglio è **esattamente il documento** che verrà scaricato, stampato ed esportato: una lista di righe (paragrafi), ognuna con il suo allineamento e i suoi pezzi di testo formattati (font, dimensione, grassetto, corsivo, sottolineato, colore, evidenziatore), più le interruzioni di pagina.
 - Il testo senza formattazione propria è **Lucida Console 12 pt**, colore automatico (nero), senza evidenziatore.
 - Una riga vuota ricorda il suo font e la sua dimensione, come il segno di paragrafo di Word, così ha la stessa altezza nel foglio e nel file.
-- In cima ci sono le **righe automatiche** ("Artista - Titolo" e "Strumento: … - Gruppo"), scritte dall'app e con il testo non modificabile (vedi §2).
+- In cima ci sono le **righe automatiche** ("Artista - Titolo" e "Strumento: … (accordatura) - Gruppo"), scritte dall'app e con il testo non modificabile (vedi §2).
 
 ### Come è fatta
 Un documento JSON di Tiptap:
@@ -39,15 +39,15 @@ Un documento JSON di Tiptap:
 
 **Cosa fa**
 - In cima il titolo ("Nuovo brano" / "Modifica brano") e, sulla stessa riga a destra, le icone floppy "Salva brano" / "Salva modifiche" e "Annulla" (in alto, non in fondo al form).
-- Campi su due colonne, in quest'ordine: **Artista originale**, **Titolo** / **Strumento**, **Corde** / **Il mio gruppo**. "Artista originale" è chi ha fatto il brano, "Il mio gruppo" la band con cui lo suona l'utente: le stesse etichette valgono nell'elenco, nell'anteprima e nei messaggi di errore.
+- Campi su due colonne, in quest'ordine: **Artista originale**, **Titolo** / **Strumento**, **Accordatura** / **Il mio gruppo**. "Artista originale" è chi ha fatto il brano, "Il mio gruppo" la band con cui lo suona l'utente: le stesse etichette valgono nell'elenco, nell'anteprima e nei messaggi di errore.
 - **Strumento** (Basso / Chitarra / Voce / Voce + Accordi) e **Il mio gruppo** ("Il mio gruppo (facoltativo)", suggerimento "La band con cui suoni il brano") hanno accanto la spunta **"Mostra nel foglio"**.
-- **Corde** mostra solo le voci dello strumento scelto: basso "4 corde" e "5 corde", chitarra "6 corde"; con voce e voce + accordi resta solo "—" ed è disattivato. Propone basso 4 e chitarra 6 (brano nuovo, brano senza numero di corde, cambio di strumento). Serve solo per "Inserisci tabulatura vuota": non compare altrove.
-- Valori iniziali: i campi appena inviati se la validazione non è riuscita, altrimenti quelli del brano (o, per un brano nuovo, foglio vuoto, Basso e 4 corde). Gli errori compaiono sotto ogni campo.
+- **Accordatura** mostra solo le accordature dello strumento scelto (vedi `03-server-e-dati.md`, §1), raggruppate per numero di corde: un'intestazione non selezionabile ("4 corde", "5 corde") seguita dalle sue accordature, per esempio "Drop D (G D A D)"; con voce e voce + accordi resta solo "—" ed è disattivato. Propone la standard (basso 4 corde, chitarra 6 corde) per un brano nuovo, per un brano senza accordatura e cambiando strumento. Si salva con il brano; la usano "Inserisci tabulatura vuota" e la riga automatica dello strumento.
+- Valori iniziali: i campi appena inviati se la validazione non è riuscita, altrimenti quelli del brano (o, per un brano nuovo, foglio vuoto, Basso e 4 corde standard). Gli errori compaiono sotto ogni campo.
 - **Ctrl+S** (Cmd+S su Mac) salva come il floppy, senza aprire la finestra di salvataggio del browser; fuori dal form Ctrl+S non fa nulla. **Un solo invio**: dopo il primo invio gli altri si ignorano (Ctrl+S due volte o tenuto premuto, Salva e poi Ctrl+S), così non si creano due brani uguali; tornando alla pagina con Indietro si può salvare di nuovo.
 
 **Come è fatta**
 - `formPage`: `<form>` POST su `/songs` (nuovo) o su `/songs/:id` con `_method` = `PUT`. La riga in cima (`header`) sta dentro il form, così il floppy lo invia.
-- Select costruite da `INSTRUMENTS` e da `tunings` (`server/instrument.js`): ogni voce delle corde ha `data-instrument` e `data-tuning` (es. `"G D A E"`); le mostra e le nasconde `resources/js/tab-editor/staff.js`. Le spunte sono caselle precedute da un campo nascosto `0`.
+- Select costruite da `INSTRUMENTS` e da `tuningGroups()` (`server/instrument.js`): le accordature stanno in un `<optgroup>` per numero di corde (`label` "4 corde", `data-instrument`); ogni voce dell'accordatura (campo `tuning`, valore la chiave) ha `data-instrument`, `data-notes` (es. `"G D A D"`) e `data-description` (`tuningDescription()`); le mostra e le nasconde `resources/js/tab-editor/staff.js`. Le spunte sono caselle precedute da un campo nascosto `0`.
 - Ctrl+S: `setupSaveKey` (`resources/js/tab-editor/leave-guard.js`), ascoltatore in fase di cattura sulla finestra, `requestSubmit` su `#form-save`; nelle altre pagine `resources/js/app.js` blocca la finestra di salvataggio del browser.
 - A ogni modifica il documento JSON viene copiato nel campo nascosto `tab`.
 
@@ -101,12 +101,12 @@ Un documento JSON di Tiptap:
 ### Tabulatura vuota
 
 **Cosa fa**
-- Il pulsante **Inserisci tabulatura vuota** aggiunge in fondo al foglio una riga per corda, dalla più acuta alla più grave, nella forma `G|` seguito da 38 trattini (40 caratteri): basso a 4 corde G, D, A, E; a 5 corde G, D, A, E, B; chitarra e, B, G, D, A, E. In Lucida Console, a sinistra, con la **dimensione scelta in quel momento nella barra**.
+- Il pulsante **Inserisci tabulatura vuota** aggiunge in fondo al foglio una riga per corda con la nota dell'accordatura scelta, dalla più acuta alla più grave, nella forma `G|` seguito da 38 trattini: per esempio basso Standard G, D, A, E; Drop D G, D, A, D; chitarra Standard e, B, G, D, A, E. Con le note in diesis i nomi più corti si completano con uno spazio, così le barre restano tutte sulla stessa colonna (`F#|`, `G |`). In Lucida Console, a sinistra, con la **dimensione scelta in quel momento nella barra**.
 - Tra il testo sopra e la tabulatura resta una riga vuota (se il foglio finisce già con una riga vuota si usa quella); su un foglio vuoto o subito dopo un'interruzione parte dalla prima riga. Il cursore va in fondo all'ultima riga inserita. Si può premere più volte.
-- È attivo solo con il numero di corde scelto; il tooltip dice quante, oppure di sceglierle prima.
+- È attivo solo con un'accordatura scelta; il tooltip la dice ("Inserisci tabulatura vuota (4 corde, Drop D: G D A D)"), oppure di sceglierla prima.
 
 **Come è fatta**
-- `setupStaff` (`resources/js/tab-editor/staff.js`), con il menu delle corde; `STAFF_DASHES = 38`. Se la dimensione è diversa dalla predefinita le righe hanno il segno `textStyle` con quella dimensione e la riga vuota di distacco l'attributo `fontSize`. Icona `tab-staff`.
+- `setupStaff` (`resources/js/tab-editor/staff.js`), con il menu delle accordature; `staffLines(notes)` scrive le righe (nomi completati con spazi fino al più lungo, poi `|` e `STAFF_DASHES = 38` trattini). Se la dimensione è diversa dalla predefinita le righe hanno il segno `textStyle` con quella dimensione e la riga vuota di distacco l'attributo `fontSize`. Icona `tab-staff`.
 
 ### Sovrascrittura (INS)
 
@@ -174,14 +174,14 @@ Un documento JSON di Tiptap:
 **Cosa fa**
 - In cima al foglio, appena i campi sono compilati, l'editor scrive:
   1. "**Artista - Titolo**": centrata, grassetto, 16 pt (nei brani creati prima resta com'era, 14 pt);
-  2. "**Strumento: Basso - Nome del gruppo**": centrata, corsivo, 8 pt, con solo le parti spuntate con "Mostra nel foglio" ("Strumento: Basso", oppure solo il gruppo); senza spunte (o con il gruppo vuoto e solo la sua spunta) la riga non c'è.
-- Le righe seguono i campi: cambiando titolo, artista, strumento, gruppo o spunte si aggiornano, tenendo la formattazione scelta dalla barra. Ctrl+Z annulla solo le modifiche fatte nel foglio.
+  2. "**Strumento: Basso (4 corde, Standard: G D A E) - Nome del gruppo**": centrata, corsivo, 8 pt, con solo le parti spuntate con "Mostra nel foglio" ("Strumento: Basso (4 corde, Drop D: G D A D)", oppure solo il gruppo); accanto allo strumento c'è sempre l'accordatura scelta, tranne per voce e voce + accordi ("Strumento: Voce"); senza spunte (o con il gruppo vuoto e solo la sua spunta) la riga non c'è.
+- Le righe seguono i campi: cambiando titolo, artista, strumento, accordatura, gruppo o spunte si aggiornano, tenendo la formattazione scelta dalla barra. All'apertura del form le righe che ci sono già si allineano ai campi (per esempio "Strumento: Basso" di un brano salvato prima diventa "Strumento: Basso (4 corde, Standard: G D A E)"), senza contare come modifica; ai brani salvati senza righe automatiche non se ne aggiungono. Ctrl+Z annulla solo le modifiche fatte nel foglio.
 - **Il loro testo non si può modificare**: dentro di loro scrivere, Backspace, Canc, Invio, la sovrascrittura, la selezione a colonna e l'incolla non fanno niente; non si possono togliere e sopra la prima non si può mettere niente (nemmeno un'interruzione di pagina); Backspace all'inizio della prima riga normale non la unisce a loro. La **formattazione** invece si cambia dalla barra. Invio alla fine di una riga automatica crea sotto una riga normale.
 - Con una selezione che parte dalle righe automatiche e va oltre (per esempio Ctrl+A), scrivere, Backspace, Canc, Invio, incollare e tagliare agiscono solo sulla parte sotto. Le righe automatiche copiate e incollate diventano righe normali.
 - Nei brani salvati quando le righe si potevano ancora modificare a mano, una riga con un testo diverso da quello automatico resta com'è: non si modifica e non segue più i campi.
 
 **Come è fatta**
-- Estensione `AutoLine` e `setupAutoLines` (`resources/js/tab-editor/auto-lines.js`). Le righe le scrive solo l'app, con transazioni che hanno il segno `autoLines` (fuori dalla cronologia di Annulla); un plugin di ProseMirror (`filterTransaction`) scarta ogni altra modifica che cambierebbe il loro testo, le toglierebbe o metterebbe qualcosa sopra la prima. Una selezione che parte da loro viene prima accorciata. `autoText` ricorda il testo scritto in automatico; l'aggiornamento tiene l'allineamento e il formato del primo carattere.
+- Estensione `AutoLine` e `setupAutoLines` (`resources/js/tab-editor/auto-lines.js`). Le righe le scrive solo l'app, con transazioni che hanno il segno `autoLines` (fuori dalla cronologia di Annulla); un plugin di ProseMirror (`filterTransaction`) scarta ogni altra modifica che cambierebbe il loro testo, le toglierebbe o metterebbe qualcosa sopra la prima. Una selezione che parte da loro viene prima accorciata. `autoText` ricorda il testo scritto in automatico; l'aggiornamento tiene l'allineamento e il formato del primo carattere. All'apertura `syncAutoLines({ opening: true })` aggiorna solo il testo delle righe che ci sono già (né aggiunge né toglie).
 
 ### Tasti nel foglio
 
@@ -199,7 +199,7 @@ Un documento JSON di Tiptap:
 ## 3. Codice dell'editor (`resources/js/tab-editor.js` e `resources/js/tab-editor/`)
 
 ### Cosa fa
-- L'editor si carica solo nelle pagine del form. La preparazione all'apertura (barra, corde, righe automatiche, sistemazione degli a capo dei brani salvati) non conta mai come una modifica.
+- L'editor si carica solo nelle pagine del form. La preparazione all'apertura (barra, accordatura, righe automatiche, sistemazione degli a capo dei brani salvati) non conta mai come una modifica.
 
 ### Come è fatta
 `resources/js/tab-editor.js` crea l'editor Tiptap con le sue estensioni, copia il documento nel campo nascosto `tab` e collega i pezzi della cartella `resources/js/tab-editor/` (un file per funzione, ognuno con in cima il commento che lo spiega). Vite li unisce nel file compilato dell'editor.
@@ -214,7 +214,7 @@ Un documento JSON di Tiptap:
 | `page-break.js` | Interruzione di pagina (`PageBreak`) e impaginazione nell'editor (`createPagination`, con `resources/js/tab-pages.js`) |
 | `paste.js` | Testo incollato (`createPaste`) |
 | `toolbar.js` | Barra di formattazione e finestra "Info pulsanti" (`setupToolbar`) |
-| `staff.js` | Menu delle corde e tabulatura vuota (`setupStaff`) |
+| `staff.js` | Menu delle accordature e tabulatura vuota (`setupStaff`, `staffLines`) |
 | `leave-guard.js` | Uscita con modifiche non salvate (`setupLeaveGuard`); Ctrl+S e un solo invio (`setupSaveKey`) |
 
-L'ordine in `tab-editor.js` conta: prima si crea l'editor, poi si collegano barra, corde e righe automatiche, poi si sistemano gli a capo dei brani salvati e solo alla fine `setupLeaveGuard` prende la "fotografia" del form.
+L'ordine in `tab-editor.js` conta: prima si crea l'editor, poi si collegano barra, accordatura e righe automatiche, poi si sistemano gli a capo dei brani salvati e solo alla fine `setupLeaveGuard` prende la "fotografia" del form.

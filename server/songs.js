@@ -4,7 +4,8 @@
 |--------------------------------------------------------------------------
 | Le costanti sono usate dal form (barra di formattazione), dalla lettura del foglio
 | (tab-document.js) e dal file .docx (docx.js).
-| Un brano letto dall'archivio è un oggetto con: id, artist, title, band, instrument, strings,
+| Un brano letto dall'archivio è un oggetto con: id, artist, title, band, instrument, strings (numero di corde),
+| tuning (chiave dell'accordatura, vedi instrument.js),
 | show_instrument e show_band (vero/falso), tab (il foglio, già decodificato dal JSON),
 | created_at e updated_at.
 */
@@ -128,7 +129,7 @@ export function allSongs() {
     return db().prepare('SELECT * FROM "songs" ORDER BY "artist" ASC, "title" ASC').all().map(toSong);
 }
 
-const COLUMNS = ['title', 'artist', 'band', 'instrument', 'strings', 'show_instrument', 'show_band', 'tab'];
+const COLUMNS = ['title', 'artist', 'band', 'instrument', 'strings', 'tuning', 'show_instrument', 'show_band', 'tab'];
 
 function values(data) {
     return COLUMNS.map((column) => {

@@ -31,7 +31,7 @@
 */
 
 import { html } from '../html.js';
-import { defaultStrings, INSTRUMENTS } from '../instrument.js';
+import { defaultTuning, INSTRUMENTS, tuningDescription, tuningGroups, tuningLabel } from '../instrument.js';
 import { ALIGNMENTS, FONTS, FONT_SIZES, HIGHLIGHTS, TEXT_COLORS } from '../songs.js';
 import { emptyDocument } from '../tab-document.js';
 import { vite } from '../vite.js';
@@ -205,8 +205,8 @@ function toolbarHelpDialog() {
                 'Scorciatoia: Ctrl+Invio.',
             ])}
             ${helpItem(icon('tab-staff'), 'Inserisci tabulatura vuota', [
-                'Aggiunge in fondo al foglio una riga per corda, dalla più acuta alla più grave, lasciando una riga vuota dal testo sopra. Il numero di corde varia in base al campo "Corde" dello strumento selezionato.',
-                'Se lo strumento non ha corde (per esempio la voce) il pulsante è spento.',
+                'Aggiunge in fondo al foglio una riga per corda, dalla più acuta alla più grave, con il nome della nota di ogni corda, lasciando una riga vuota dal testo sopra. Corde e note seguono il campo "Accordatura"; le barre restano in colonna anche con le note in diesis ("G |", "F#|").',
+                'Se lo strumento non ha accordature (per esempio la voce) il pulsante è spento.',
             ])}
             ${helpItem(html`<span class="text-xs font-semibold leading-none">INS</span>`, 'Sovrascrittura', [
                 'Quando è acceso: ogni carattere scritto sostituisce quello a destra del cursore invece di spingerlo avanti, la riga non si allunga e la tabulatura resta allineata.',
@@ -238,10 +238,10 @@ export function formPage({ song, old, errors }) {
     // Il foglio viaggia come testo JSON in un campo nascosto.
     const tabJson = value('tab', null) ?? JSON.stringify(song?.tab ?? emptyDocument());
 
-    // Strumento e numero di corde scelti. Per un brano nuovo: il primo strumento (Basso) con il suo
-    // numero di corde proposto (4); se il brano non ha il numero di corde, quello proposto per il suo strumento.
+    // Strumento e accordatura scelti. Per un brano nuovo: il primo strumento (Basso) con la sua accordatura
+    // proposta (4 corde standard); se il brano non ha l'accordatura, quella proposta per il suo strumento.
     const currentInstrument = value('instrument', song?.instrument ?? INSTRUMENTS[0].value);
-    const currentStrings = String(value('strings', song?.strings ?? defaultStrings(currentInstrument)) ?? '');
+    const currentTuning = String(value('tuning', song?.tuning ?? defaultTuning(currentInstrument)?.key) ?? '');
 
     return html`
     <form method="POST" action="${action}"${Object.keys(errors ?? {}).length ? html` data-unsaved` : ''}>
@@ -283,17 +283,21 @@ export function formPage({ song, old, errors }) {
 
         <div>
             <div class="mb-1 flex items-center">
-                <label for="strings" class="text-sm font-medium">Corde</label>
+                <label for="tuning" class="text-sm font-medium">Accordatura</label>
             </div>
-            <select id="strings" name="strings" class="${FIELD} disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500">
+            <select id="tuning" name="tuning" class="${FIELD} disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500">
                 <option value="">—</option>
-                ${INSTRUMENTS.map((instrument) => Object.entries(instrument.tunings).map(([count, tuning]) => html`
-                    <option value="${count}" data-instrument="${instrument.value}" data-tuning="${tuning.join(' ')}"
-                        ${currentInstrument === instrument.value && currentStrings === count && html`selected`}>
-                        ${count} corde
-                    </option>`))}
+                ${INSTRUMENTS.map((instrument) => tuningGroups(instrument.value).map((group) => html`
+                    <optgroup label="${group.label}" data-instrument="${instrument.value}">
+                        ${group.tunings.map((tuning) => html`
+                        <option value="${tuning.key}" data-instrument="${instrument.value}" data-notes="${tuning.notes.join(' ')}"
+                                data-description="${tuningDescription(tuning)}"
+                            ${currentInstrument === instrument.value && currentTuning === tuning.key && html`selected`}>
+                            ${tuningLabel(tuning)}
+                        </option>`)}
+                    </optgroup>`))}
             </select>
-            ${error(errors, 'strings')}
+            ${error(errors, 'tuning')}
         </div>
 
         <div>
