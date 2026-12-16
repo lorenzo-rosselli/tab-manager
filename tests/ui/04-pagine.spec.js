@@ -219,191 +219,288 @@ test.describe('04 §2 Modalità leggio', () => {
         title: 'Leggio',
         tab: doc(headerLine('Queen - Leggio'), ...Array.from({ length: 200 }, (_, n) => p(`G|---${n}---|`))),
     });
-    const stand = (page) => page.locator('#music-stand');
-    const scrollTop = (page) => stand(page).evaluate((element) => element.scrollTop);
-    // Altezza di 10 righe del foglio nel leggio (già ingrandite), in pixel della finestra.
-    const tenLines = (page) => stand(page).evaluate((element) => {
-        const lines = [...element.querySelectorAll('.tab-sheet p')].filter((line) => line.textContent.startsWith('G|'));
+    const scrollTop = (page) => page.evaluate(() => document.scrollingElement.scrollTop);
+    const button = (page, name) => page.getByRole('button', { name, exact: true });
+    const ready = (page) => page.waitForSelector('body[data-stand-ready]', { state: 'attached' });
+    // Altezza di 10 righe del foglio (già ingrandite), in pixel della finestra.
+    const tenLines = (page) => page.evaluate(() => {
+        const lines = [...document.querySelectorAll('.tab-sheet p')].filter((line) => line.textContent.startsWith('G|'));
         return lines[10].getBoundingClientRect().top - lines[0].getBoundingClientRect().top;
     });
+    // Apre il leggio di un brano con l'orologio finto (fermo: il tempo passa solo con runFor).
+    async function openStand(page, id) {
+        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+        await page.goto(`/songs/${id}/stand`);
+        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
+        await page.clock.runFor(100);
+        await ready(page);
+    }
+    // Avvia e salta il conto alla rovescia (secondo play).
+    async function playNow(page) {
+        await page.keyboard.press(' ');
+        await page.keyboard.press(' ');
+        await expect(button(page, 'Pausa')).toBeVisible();
+    }
 
-    test('04 §2 l\'icona "Modalità leggio" è sotto le altre icone, nell\'angolo in alto a destra del foglio', async ({ page }) => {
+    test('04 §2 l\'icona "Modalità leggio" (28 px) è sotto le altre icone, nell\'angolo in alto a destra del foglio', async ({ page }) => {
         const id = await createSong(page.request);
         await page.goto(`/songs/${id}`);
-        const button = await page.locator('#music-stand-open').boundingBox();
+        const link = page.locator('#music-stand-open');
+        const box = await link.boundingBox();
         const remove = await page.locator('main button[aria-label="Elimina"]').boundingBox();
-        const area = await page.locator('.tab-paper').locator('..').boundingBox();
-        expect(button.y).toBeGreaterThanOrEqual(remove.y + remove.height);
-        expect(button.y - area.y).toBeLessThan(20);
-        expect(area.x + area.width - (button.x + button.width)).toBeLessThan(20);
-        await expect(page.locator('#music-stand-open')).toHaveAttribute('title', 'Modalità leggio');
-        const icon = await page.locator('#music-stand-open svg').boundingBox();
-        expect(icon.width).toBeGreaterThanOrEqual(40); // il doppio delle altre icone (20 px)
-        expect(icon.height).toBeGreaterThanOrEqual(40);
+        const area = await page.locator('main .tab-paper').locator('..').boundingBox();
+        expect(box.y).toBeGreaterThanOrEqual(remove.y + remove.height);
+        expect(box.y - area.y).toBeLessThan(20);
+        expect(area.x + area.width - (box.x + box.width)).toBeLessThan(20);
+        await expect(link).toHaveAttribute('title', 'Modalità leggio');
+        const icon = await link.locator('svg').boundingBox();
+        expect(icon.width).toBe(28);
+        expect(icon.height).toBe(28);
     });
 
-    test('04 §2 il leggio riempie la finestra e mostra mezza pagina, con tutto il foglio (righe automatiche comprese)', async ({ page }) => {
+    test('04 §2 il leggio è una pagina a sé: una sola barra di scorrimento, finestra piena, mezza pagina, tutto il foglio', async ({ page }) => {
         const id = await longSong(page.request);
         await page.goto(`/songs/${id}`);
+        const pages = await page.locator('main .tab-page').count();
         await page.locator('#music-stand-open').click();
-        await expect(stand(page)).toBeVisible();
+        await expect(page).toHaveURL(`/songs/${id}/stand`);
+        await ready(page);
+        await expect(page.locator('header')).toHaveCount(0); // niente della pagina di prima
         const viewport = page.viewportSize();
-        const box = await stand(page).boundingBox();
-        expect(box).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
-        const pageBox = await stand(page).locator('.tab-page').first().boundingBox();
+        const pageBox = await page.locator('.tab-page').first().boundingBox();
         const expected = Math.min(2 * viewport.height, ((viewport.width - 32) * 29.7) / 21);
         expect(Math.abs(pageBox.height - expected)).toBeLessThan(2);
-        await expect(stand(page).locator('.tab-sheet')).toContainText('Queen - Leggio');
-        await expect(stand(page).locator('.tab-sheet')).toContainText('G|---199---|');
-        await expect(stand(page).locator('.tab-page')).toHaveCount(await page.locator('[data-paginate] .tab-page').count());
+        await expect(page.locator('.tab-sheet')).toContainText('Queen - Leggio');
+        await expect(page.locator('.tab-sheet')).toContainText('G|---199---|');
+        await expect(page.locator('.tab-page')).toHaveCount(pages);
+        // Un solo elemento che scorre: il documento.
+        const scrollers = await page.evaluate(() => [...document.querySelectorAll('body *')]
+            .filter((element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight).length);
+        expect(scrollers).toBe(0);
     });
 
-    test('04 §2 si parte fermi, dall\'inizio e alla velocità 2; − e + (pulsanti o tasti) vanno da 1 a 3', async ({ page }) => {
+    test('04 §2 comandi: ✕ in alto a destra; in basso velocità, torna all\'inizio, play, zoom', async ({ page }) => {
+        const id = await createSong(page.request);
+        await page.goto(`/songs/${id}/stand`);
+        await ready(page);
+        const viewport = page.viewportSize();
+        const close = await page.getByRole('link', { name: 'Esci dalla modalità leggio' }).boundingBox();
+        expect(close.y).toBeLessThan(40);
+        expect(viewport.width - (close.x + close.width)).toBeLessThan(40);
+        const order = await page.locator('[data-stand-controls] button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
+        expect(order).toEqual(['Più lento', 'Più veloce', 'Torna all\'inizio', 'Avvia', 'Rimpicciolisci', 'Ingrandisci']);
+    });
+
+    test('04 §2 si parte fermi, dall\'inizio, velocità 1 e zoom 100%; − e + (pulsanti o tasti) vanno da 1 a 5', async ({ page }) => {
         const id = await longSong(page.request);
-        await page.goto(`/songs/${id}`);
-        await page.locator('#music-stand-open').click();
-        const speed = stand(page).locator('[data-stand-speed]');
-        const faster = stand(page).getByRole('button', { name: 'Più veloce' });
-        const slower = stand(page).getByRole('button', { name: 'Più lento' });
-        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible();
-        await expect(speed).toHaveText('Velocità 2');
+        await page.goto(`/songs/${id}/stand`);
+        await ready(page);
+        const speed = page.locator('[data-stand-speed]');
+        await expect(button(page, 'Avvia')).toBeVisible();
+        await expect(speed).toHaveText('Velocità 1');
+        await expect(page.locator('[data-stand-zoom]')).toHaveText('Zoom 100%');
+        await expect(button(page, 'Più lento')).toBeDisabled();
         expect(await scrollTop(page)).toBe(0);
-        await faster.click();
-        await expect(speed).toHaveText('Velocità 3');
-        await expect(faster).toBeDisabled();
+        for (let n = 0; n < 3; n++) await button(page, 'Più veloce').click();
         await page.keyboard.press('+');
-        await expect(speed).toHaveText('Velocità 3');
+        await expect(speed).toHaveText('Velocità 5');
+        await expect(button(page, 'Più veloce')).toBeDisabled();
+        await page.keyboard.press('+');
+        await expect(speed).toHaveText('Velocità 5');
         await page.keyboard.press('-');
-        await page.keyboard.press('-');
+        await expect(speed).toHaveText('Velocità 4');
+        // Riaprendo si riparte dalla 1.
+        await page.reload();
+        await ready(page);
         await expect(speed).toHaveText('Velocità 1');
-        await expect(slower).toBeDisabled();
-        await slower.click({ force: true });
-        await expect(speed).toHaveText('Velocità 1');
-        // Riaprendo si riparte dalla 2.
-        await page.keyboard.press('Escape');
-        await page.locator('#music-stand-open').click();
-        await expect(speed).toHaveText('Velocità 2');
     });
 
-    test('04 §2 spazio avvia e mette in pausa come il pulsante; velocità 15, 30 e 45 righe al minuto', async ({ page }) => {
-        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+    test('04 §2 partendo dall\'inizio lo scorrimento aspetta 45 secondi, con il conto alla rovescia; play di nuovo parte subito', async ({ page }) => {
         const id = await longSong(page.request);
-        await page.goto(`/songs/${id}`);
-        await page.locator('#music-stand-open').click();
-        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
-        const lines = await tenLines(page);
-
-        await page.keyboard.press('-'); // velocità 1
+        await openStand(page, id);
+        const countdown = page.locator('[data-stand-countdown]');
+        await expect(countdown).toBeHidden();
         await page.keyboard.press(' ');
-        await expect(stand(page).getByRole('button', { name: 'Pausa' })).toBeVisible();
-        await page.clock.runFor(40_000); // 40 secondi a 15 righe al minuto = 10 righe
+        await expect(countdown).toHaveText('Parte tra 45 s');
+        await expect(button(page, 'Parti subito')).toBeVisible();
+        await page.clock.runFor(30_500); // il conto alla rovescia si aggiorna a ogni fotogramma
+        await expect(countdown).toHaveText('Parte tra 15 s');
+        expect(await scrollTop(page)).toBe(0);
+        await page.clock.runFor(15_000);
+        await expect(countdown).toBeHidden();
+        await expect(button(page, 'Pausa')).toBeVisible();
+        await page.clock.runFor(5000);
+        expect(await scrollTop(page)).toBeGreaterThan(0);
+
+        // Pausa a metà foglio e di nuovo play: parte subito.
+        await page.keyboard.press(' ');
+        const paused = await scrollTop(page);
+        await page.keyboard.press(' ');
+        await expect(countdown).toBeHidden();
+        await page.clock.runFor(5000);
+        expect(await scrollTop(page)).toBeGreaterThan(paused);
+
+        // Torna all'inizio da fermi, poi play: di nuovo l'attesa; il pulsante play la salta.
+        await page.keyboard.press(' ');
+        await page.keyboard.press('Home');
+        await button(page, 'Avvia').click();
+        await expect(countdown).toHaveText('Parte tra 45 s');
+        await button(page, 'Parti subito').click();
+        await expect(countdown).toBeHidden();
+        await page.clock.runFor(5000);
+        expect(await scrollTop(page)).toBeGreaterThan(0);
+    });
+
+    test('04 §2 velocità 10, 15, 20, 25 e 30 righe al minuto; spazio mette in pausa', async ({ page }) => {
+        const id = await longSong(page.request);
+        await openStand(page, id);
+        const lines = await tenLines(page);
+        await playNow(page);
+        await page.clock.runFor(60_000); // velocità 1: 10 righe in un minuto
         const first = await scrollTop(page);
         expect(Math.abs(first - lines) / lines).toBeLessThan(0.03);
 
         await page.keyboard.press(' ');
-        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible();
+        await expect(button(page, 'Avvia')).toBeVisible();
         await page.clock.runFor(10_000);
         expect(await scrollTop(page)).toBe(first);
 
-        await page.keyboard.press('+');
-        await page.keyboard.press('+'); // velocità 3
-        await stand(page).getByRole('button', { name: 'Avvia' }).click();
-        await page.clock.runFor(40_000); // 40 secondi a 45 righe al minuto = 30 righe
-        expect(Math.abs((await scrollTop(page)) - first - 3 * lines) / (3 * lines)).toBeLessThan(0.03);
-
-        await page.keyboard.press('-'); // velocità 2: 20 righe in 40 secondi
-        const before = await scrollTop(page);
-        await page.clock.runFor(40_000);
-        expect(Math.abs((await scrollTop(page)) - before - 2 * lines) / (2 * lines)).toBeLessThan(0.03);
+        for (const [level, perMinute] of [[3, 20], [5, 30]]) {
+            while (Number((await page.locator('[data-stand-speed]').textContent()).at(-1)) < level) await page.keyboard.press('+');
+            const before = await scrollTop(page);
+            await page.keyboard.press(' ');
+            await page.clock.runFor(60_000);
+            await page.keyboard.press(' ');
+            const moved = (await scrollTop(page)) - before;
+            expect(Math.abs(moved - (perMinute / 10) * lines) / ((perMinute / 10) * lines), `velocità ${level}`).toBeLessThan(0.03);
+        }
     });
 
-    test('04 §2 a fine foglio si ferma; play riparte dall\'inizio', async ({ page }) => {
-        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+    test('04 §2 zoom da 100% a 10% di 10 in 10 (pulsanti o Ctrl − / Ctrl +), solo sul foglio; la velocità in righe non cambia', async ({ page }) => {
+        const id = await longSong(page.request);
+        await openStand(page, id);
+        const zoom = page.locator('[data-stand-zoom]');
+        const height = () => page.locator('.tab-page').first().boundingBox().then((box) => box.height);
+        const full = await height();
+        await expect(button(page, 'Ingrandisci')).toBeDisabled();
+        await page.keyboard.press('Control+-');
+        await expect(zoom).toHaveText('Zoom 90%');
+        expect(Math.abs((await height()) - full * 0.9)).toBeLessThan(2);
+        await button(page, 'Rimpicciolisci').click();
+        await expect(zoom).toHaveText('Zoom 80%');
+        for (let n = 0; n < 10; n++) await page.keyboard.press('Control+-');
+        await expect(zoom).toHaveText('Zoom 10%');
+        await expect(button(page, 'Rimpicciolisci')).toBeDisabled();
+        expect(Math.abs((await height()) - full * 0.1)).toBeLessThan(2);
+        await page.keyboard.press('Control+=');
+        await expect(zoom).toHaveText('Zoom 20%');
+        expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1); // la finestra non si è ingrandita
+        await expect(page.locator('[data-stand-speed]')).toHaveText('Velocità 1'); // Ctrl + non è la velocità
+
+        // A 50% una riga è alta la metà, e in un minuto si scorrono sempre 10 righe.
+        for (let n = 0; n < 3; n++) await page.keyboard.press('Control+=');
+        await expect(zoom).toHaveText('Zoom 50%');
+        const lines = await tenLines(page);
+        expect(Math.abs((await height()) - full * 0.5)).toBeLessThan(2);
+        await playNow(page);
+        await page.clock.runFor(60_000);
+        expect(Math.abs((await scrollTop(page)) - lines) / lines).toBeLessThan(0.03);
+
+        // Riaprendo si riparte dal 100%.
+        await page.reload();
+        await ready(page);
+        await expect(zoom).toHaveText('Zoom 100%');
+    });
+
+    test('04 §2 a fine foglio si ferma; play riparte dall\'inizio (con l\'attesa)', async ({ page }) => {
         const id = await createSong(page.request); // brano corto: poche righe da scorrere
-        await page.goto(`/songs/${id}`);
-        await page.locator('#music-stand-open').click();
-        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
-        await page.keyboard.press(' ');
+        await openStand(page, id);
+        await playNow(page);
         await page.clock.runFor(30 * 60_000);
-        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible();
-        const end = await stand(page).evaluate((element) => element.scrollHeight - element.clientHeight);
+        await expect(button(page, 'Avvia')).toBeVisible();
+        const end = await page.evaluate(() => document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight);
         expect(Math.abs((await scrollTop(page)) - end)).toBeLessThanOrEqual(1);
         await page.keyboard.press(' ');
-        await page.clock.runFor(100);
-        expect(await scrollTop(page)).toBeLessThan(end / 2);
+        expect(await scrollTop(page)).toBe(0);
+        await expect(page.locator('[data-stand-countdown]')).toHaveText('Parte tra 45 s');
     });
 
     test('04 §2 "Torna all\'inizio" (pulsante o Home) riporta all\'inizio del foglio e non cambia avvia / pausa', async ({ page }) => {
-        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
         const id = await longSong(page.request);
-        await page.goto(`/songs/${id}`);
-        await page.locator('#music-stand-open').click();
-        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
-        const start = stand(page).getByRole('button', { name: 'Torna all\'inizio' });
+        await openStand(page, id);
+        const start = button(page, 'Torna all\'inizio');
         await expect(start).toHaveAttribute('title', 'Torna all\'inizio (Home)');
-
-        await page.keyboard.press(' ');
+        await playNow(page);
         await page.clock.runFor(20_000);
-        expect(await scrollTop(page)).toBeGreaterThan(100);
+        expect(await scrollTop(page)).toBeGreaterThan(30);
         await start.click();
         expect(await scrollTop(page)).toBe(0);
-        await expect(stand(page).getByRole('button', { name: 'Pausa' })).toBeVisible(); // continua a scorrere
-        await page.clock.runFor(2000);
+        await expect(button(page, 'Pausa')).toBeVisible(); // continua a scorrere, senza attesa
+        await page.clock.runFor(5000);
         expect(await scrollTop(page)).toBeGreaterThan(0);
 
         await page.keyboard.press(' '); // pausa
-        await stand(page).evaluate((element) => { element.scrollTop = 1500; });
+        await page.evaluate(() => { document.scrollingElement.scrollTop = 1500; });
         await page.keyboard.press('Home');
         expect(await scrollTop(page)).toBe(0);
-        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible(); // resta in pausa
+        await expect(button(page, 'Avvia')).toBeVisible(); // resta in pausa
     });
 
     test('04 §2 scorrendo a mano mentre va, riparte da lì', async ({ page }) => {
-        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
         const id = await longSong(page.request);
-        await page.goto(`/songs/${id}`);
-        await page.locator('#music-stand-open').click();
-        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
-        await page.keyboard.press(' ');
+        await openStand(page, id);
+        await playNow(page);
         await page.clock.runFor(1000);
-        await stand(page).evaluate((element) => { element.scrollTop = 2000; });
+        await page.evaluate(() => { document.scrollingElement.scrollTop = 2000; });
         await page.clock.runFor(1000);
         const now = await scrollTop(page);
         expect(now).toBeGreaterThan(2000);
-        expect(now).toBeLessThan(2200);
+        expect(now).toBeLessThan(2100);
     });
 
-    test('04 §2 mentre scorre i comandi si nascondono e ricompaiono muovendo il mouse', async ({ page }) => {
-        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+    test('04 §2 mentre scorre comandi, ✕ e puntatore si nascondono e ricompaiono muovendo il mouse; durante l\'attesa restano', async ({ page }) => {
         const id = await longSong(page.request);
-        await page.goto(`/songs/${id}`);
-        await page.locator('#music-stand-open').click();
-        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
-        const controls = stand(page).locator('[data-stand-controls]');
-        await page.clock.runFor(5000);
-        await expect(controls).not.toHaveClass(/opacity-0/); // da fermi restano
+        await openStand(page, id);
+        const controls = page.locator('[data-stand-controls]');
+        const close = page.locator('[data-stand-close]');
         await page.keyboard.press(' ');
+        await page.clock.runFor(5000); // conto alla rovescia: restano
+        await expect(controls).not.toHaveClass(/opacity-0/);
+        await page.keyboard.press(' '); // parte subito
         await page.clock.runFor(3000);
         await expect(controls).toHaveClass(/opacity-0/);
-        await expect(stand(page)).toHaveClass(/cursor-none/);
+        await expect(close).toHaveClass(/opacity-0/);
+        await expect(page.locator('body')).toHaveClass(/cursor-none/);
         await page.mouse.move(200, 200);
         await page.mouse.move(220, 210);
         await expect(controls).not.toHaveClass(/opacity-0/);
-        await expect(stand(page)).not.toHaveClass(/cursor-none/);
+        await expect(close).not.toHaveClass(/opacity-0/);
+        await expect(page.locator('body')).not.toHaveClass(/cursor-none/);
     });
 
-    test('04 §2 Esc e ✕ chiudono il leggio e restano sull\'anteprima; un altro Esc torna all\'elenco', async ({ page }) => {
+    test('04 §2 Esc e ✕ tornano all\'anteprima (com\'era, senza contorno sull\'icona); un altro Esc torna all\'elenco', async ({ page }) => {
         const id = await createSong(page.request);
         await page.goto(`/songs/${id}`);
         await page.locator('#music-stand-open').click();
+        await ready(page);
         await page.keyboard.press('Escape');
-        await expect(stand(page)).toBeHidden();
         await expect(page).toHaveURL(`/songs/${id}`);
+        expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('music-stand-open');
         await page.locator('#music-stand-open').click();
-        await stand(page).getByRole('button', { name: 'Esci dalla modalità leggio' }).click();
-        await expect(stand(page)).toBeHidden();
+        await ready(page);
+        await page.getByRole('link', { name: 'Esci dalla modalità leggio' }).click();
+        await expect(page).toHaveURL(`/songs/${id}`);
+        expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('music-stand-open');
         await page.keyboard.press('Escape');
         await expect(page).toHaveURL('/songs');
+    });
+
+    test('04 §2 aperto direttamente (senza l\'anteprima prima), Esc apre l\'anteprima del brano', async ({ page }) => {
+        const id = await createSong(page.request);
+        await page.goto(`/songs/${id}/stand`);
+        await ready(page);
+        await page.keyboard.press('Escape');
+        await expect(page).toHaveURL(`/songs/${id}`);
     });
 });
 
