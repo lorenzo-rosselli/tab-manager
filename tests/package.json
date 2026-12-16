@@ -1,8 +1,14 @@
 {
     "private": true,
     "type": "module",
-    "description": "Test di Tab Manager: solo per lo sviluppo, esclusi dagli ZIP di GitHub (vedi ../.gitattributes).",
+    "description": "Test di Tab Manager: solo per lo sviluppo, esclusi dagli ZIP di GitHub (vedi ../.gitattributes). npm test lancia tutto (vedi README.md).",
     "scripts": {
-        "test": "node --test --disable-warning=ExperimentalWarning \"server/*.test.js\""
+        "test": "node run-all.js",
+        "test:server": "node run-all.js server",
+        "test:ui": "node run-all.js ui",
+        "test:windows": "node run-all.js windows"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.66.0"
     }
 }

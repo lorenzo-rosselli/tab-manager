@@ -1,0 +1,55 @@
+# Test di Tab Manager su GitHub Actions: solo per lo sviluppo (escluso dagli ZIP, vedi .gitattributes).
+# Gira sulle pull request da develop verso main, su una macchina Windows di GitHub (con Microsoft Edge),
+# con lo stesso comando che si usa sul computer di sviluppo: npm test nella cartella tests (vedi tests/README.md).
+# Se un test non passa, la pull request mostra la croce rossa.
+
+name: Test
+
+on:
+    pull_request:
+        branches: [main]
+
+permissions:
+    contents: read
+
+# Un nuovo push sulla stessa pull request ferma i test ancora in corso del push precedente.
+concurrency:
+    group: test-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    test:
+        name: Server, interfaccia e script di Windows
+        # Solo le pull request che partono da develop.
+        if: github.head_ref == 'develop'
+        runs-on: windows-latest
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  # La versione LTS di Node.js, quella che setup.ps1 installa sui computer degli utenti.
+                  node-version: lts/*
+                  cache: npm
+                  cache-dependency-path: |
+                      package-lock.json
+                      tests/package-lock.json
+
+            - name: Librerie dell'app
+              run: npm ci
+
+            - name: Librerie dei test (Playwright)
+              working-directory: tests
+              run: npm ci
+
+            - name: Pester 5 (se manca)
+              shell: powershell
+              run: |
+                  if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version.Major -ge 5 })) {
+                      Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+                  }
+
+            - name: Tutti i test (compilazione compresa)
+              working-directory: tests
+              run: npm test

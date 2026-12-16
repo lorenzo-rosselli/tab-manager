@@ -66,7 +66,7 @@ Fa eccezione il §4 di questo file, che contiene regole di lavoro e non descrive
 | ZIP di backup | **fflate** (MIT) | Già usata dalla libreria `docx` |
 | Note delle Release | **markdown-it** (MIT) | Markdown → HTML sicuro |
 | Compilazione | **Vite 8** con `@tailwindcss/vite`; **concurrently** per `npm run dev` | Solo per lo sviluppo e per `npm run build` |
-| Test (solo sviluppo) | `node:test` per il server; **Playwright** (Apache 2.0) con Edge per l'interfaccia; **Pester** (5 o successivo) per gli script di Windows | Cartella `tests/`, esclusa dagli ZIP di GitHub; Playwright e Pester non entrano nelle librerie dell'app |
+| Test (solo sviluppo) | `node:test` per il server; **Playwright** (Apache 2.0) con Edge per l'interfaccia; **Pester** (5 o successivo) per gli script di Windows | Cartella `tests/`, esclusa dagli ZIP di GitHub; tutti con `npm test` dalla cartella `tests`, anche su **GitHub Actions** (Windows) per le pull request da `develop` verso `main`; Playwright (in `tests/package.json`) e Pester non entrano nelle librerie dell'app |
 | App desktop | **Microsoft Edge** in modalità app + script **PowerShell** | Vedi `02-installazione-e-aggiornamenti.md`, §2 |
 
 **Collegamento con Vite** (`vite.config.js`, `server/vite.js`):
@@ -108,5 +108,5 @@ Quando ricevi queste specifiche:
 - Il database contiene i brani veri dell'utente: le modifiche all'archivio si fanno con una **migrazione nuova** in fondo all'elenco di `server/db.js` (mai cambiando quelle esistenti, mai ricreando l'archivio da zero).
 - Gli script `.ps1` vanno salvati in UTF-8 con BOM e con a capo CRLF.
 - Negli script di Windows: le costanti e le funzioni usate da più script stanno in `windows/common.ps1`; le parti che non dipendono da Windows stanno in Node, come comandi di `server/cli.js`, dove i test del server le provano (vedi `02-installazione-e-aggiornamenti.md`, §6).
-- I **test** (cartella `tests/`, vedi `tests/README.md`) sono scritti a partire da queste specifiche, non dal codice: il nome di ogni test cita il file e il capitolo della specifica che verifica (per esempio `03 §2`). Quando cambia un comportamento si aggiornano insieme la specifica e il test che lo riguarda. Se un test non passa, si chiede all'utente se correggere il codice o la specifica.
+- I **test** (cartella `tests/`, vedi `tests/README.md`) sono scritti a partire da queste specifiche, non dal codice: il nome di ogni test cita il file e il capitolo della specifica che verifica (per esempio `03 §2`). Quando cambia un comportamento si aggiornano insieme la specifica e il test che lo riguarda. Se un test non passa, si chiede all'utente se correggere il codice o la specifica. Tutti i test si lanciano con un solo comando, `npm test` dalla cartella `tests`.
 - Prima di una Release si fanno le prove a mano di `tests/PROVE-MANUALI.md`.

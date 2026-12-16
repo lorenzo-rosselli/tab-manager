@@ -30,7 +30,7 @@
 - `storage/app/private/`: piccoli file di stato (tema per la finestrella di avvio, elenco delle Release, note dell'ultimo aggiornamento, richiesta di aggiornamento); `storage/logs/tab-manager.log`: errori del server (entrambi non su git);
 - `database/`: solo un `.gitignore` (qui finirebbe l'archivio se mancasse `DB_DATABASE`);
 - `windows/`: gli script di Windows (avvio, finestrella, collegamenti, installazione, aggiornamento, disinstallazione, parti comuni) e l'icona `tab-manager.ico`;
-- `docs/`: le specifiche; `tests/`: i test e le prove a mano (`tests/README.md`): `tests/server` (`node:test`, `npm test` dalla cartella `tests`), `tests/ui` (Playwright con l'Edge installato, `package.json` suo), `tests/windows` (Pester 5 o successivo), `tests/PROVE-MANUALI.md`. I test usano una copia dell'app in una cartella temporanea e un archivio temporaneo; GitHub è simulato. `docs` e `tests` sono solo per lo sviluppo (vedi §7);
+- `docs/`: le specifiche; `tests/`: i test e le prove a mano (`tests/README.md`): `tests/server` (`node:test`), `tests/ui` (Playwright con l'Edge installato), `tests/windows` (Pester 5 o successivo), `tests/PROVE-MANUALI.md`. Un solo `package.json` (con Playwright) nella cartella `tests`: `npm test` rifà `npm run build` e lancia tutti i gruppi, con un riepilogo finale (`tests/run-all.js`); `npm run test:server`, `test:ui` e `test:windows` ne lanciano uno. `.github/workflows/test.yml`: gli stessi test su GitHub Actions (Windows, Node.js LTS) per le pull request da `develop` verso `main`. I test usano una copia dell'app in una cartella temporanea e un archivio temporaneo; GitHub è simulato. `docs`, `tests` e `.github` sono solo per lo sviluppo (vedi §7);
 - nella cartella principale: `package.json`, `package-lock.json`, `vite.config.js`, `.env.example`, `README.md`, `Installa Tab Manager.cmd`, `Disinstalla Tab Manager.cmd` e il collegamento `Tab Manager.lnk` (creato dall'installazione, non su git).
 
 **Note sull'ambiente**:
@@ -181,9 +181,9 @@
 ## 7. File esclusi dagli ZIP di GitHub
 
 ### Cosa fa
-- Gli ZIP che GitHub crea ("Download ZIP" e archivi delle Release) contengono solo quello che serve a chi installa: niente test, specifiche e file di configurazione dell'editor. Nelle installazioni esistenti la cartella `docs` sparisce al primo aggiornamento (la copia a specchio toglie i file che la nuova versione non ha più).
+- Gli ZIP che GitHub crea ("Download ZIP" e archivi delle Release) contengono solo quello che serve a chi installa: niente test, specifiche, GitHub Actions e file di configurazione dell'editor. Nelle installazioni esistenti la cartella `docs` sparisce al primo aggiornamento (la copia a specchio toglie i file che la nuova versione non ha più).
 - I file `.cmd` e `.ps1` hanno a capo CRLF anche nello ZIP: `cmd.exe` e PowerShell 5.1 li vogliono così.
 
 ### Come è fatta
-- `.gitattributes`: `* text=auto eol=lf`; `*.cmd` e `*.ps1` con `eol=crlf`; `*.ico` e `*.sqlite` binari; `export-ignore` per `/tests`, `/docs`, `/.editorconfig` e `/.gitattributes` (le terminazioni di riga si applicano comunque quando GitHub crea lo ZIP).
+- `.gitattributes`: `* text=auto eol=lf`; `*.cmd` e `*.ps1` con `eol=crlf`; `*.ico` e `*.sqlite` binari; `export-ignore` per `/tests`, `/docs`, `/.github`, `/.editorconfig` e `/.gitattributes` (le terminazioni di riga si applicano comunque quando GitHub crea lo ZIP).
 - `.editorconfig` (VS Code con l'estensione EditorConfig): `*.cmd` e `*.ps1` con a capo CRLF, `*.ps1` in UTF-8 con BOM; tutti gli altri file in UTF-8 con a capo LF.
