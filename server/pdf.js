@@ -3,7 +3,8 @@
 | Generazione del file .pdf (pulsante "Scarica / esporta" → .PDF)
 |--------------------------------------------------------------------------
 | Il PDF lo crea Microsoft Edge, senza finestra (--headless), partendo dalla pagina di stampa del
-| brano (/songs/:id/print, la stessa del pulsante "Stampa"): è lo stesso motore che disegna l'editor e
+| brano (/songs/:id/print, la stessa del pulsante "Stampa") o dei brani selezionati nella Libreria
+| (/selection/print?ids=…, tutti in un solo PDF): è lo stesso motore che disegna l'editor e
 | l'anteprima, quindi font, a capo, grassetto, colori ed evidenziatori sono quelli del foglio. Le pagine
 | (A4, margini 2 cm, senza intestazione e piè di pagina) le decidono le regole di stampa di app.css.
 |
@@ -51,11 +52,11 @@ function runEdge(args) {
 
 let queue = Promise.resolve();
 
-// Contenuto del file .pdf del brano (Buffer).
-export function generatePdf(song) {
+// Contenuto del file .pdf (Buffer) della pagina di stampa printPath ("/songs/3/print" o "/selection/print?ids=…").
+export function generatePdf(printPath) {
     const job = queue.then(async () => {
         await mkdir(profileFolder, { recursive: true });
-        const file = path.join(workFolder, `brano-${song.id}-${Date.now()}.pdf`);
+        const file = path.join(workFolder, `stampa-${process.pid}-${Date.now()}.pdf`);
         try {
             await runEdge([
                 '--headless',
@@ -68,7 +69,7 @@ export function generatePdf(song) {
                 `--user-data-dir=${profileFolder}`,
                 '--no-pdf-header-footer',
                 `--print-to-pdf=${file}`,
-                `http://127.0.0.1:${port}/songs/${song.id}/print`,
+                `http://127.0.0.1:${port}${printPath}`,
             ]);
             return await readFile(file);
         } finally {

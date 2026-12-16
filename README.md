@@ -31,7 +31,7 @@ Non cerca e non genera le tabulature da sola: le scrivi o le incolli tu su un **
 3. **Scrivi o incolla** la tabulatura nel foglio. La barra sopra il foglio ha i comandi di un programma di videoscrittura (font, dimensione, grassetto, colori, allineamento) e alcuni pensati speciali per facilitarti a scrivere le tabulature. 
 L'icona **"i"** accanto a "Tabulatura" spiega questi pulsanti e tutte le scorciatoie da tastiera.
 4. **Salva** una volta terminato il lavoro.
-5. Nell'elenco dei brani (la **Libreria**) puoi cercare, ordinare per colonna e, per ogni brano, aprirlo, modificarlo, stamparlo, scaricarlo o eliminarlo.
+5. Nell'elenco dei brani (la **Libreria**) puoi cercare, ordinare per colonna e, per ogni brano, aprirlo, modificarlo, stamparlo, scaricarlo o eliminarlo. Con le spunte all'inizio delle righe selezioni più brani: li stampi o li scarichi tutti insieme (un solo PDF, oppure uno ZIP di file .docx) o li elimini.
 
 ## I tuoi brani e i backup
 

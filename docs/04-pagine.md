@@ -22,7 +22,7 @@
 - La scelta sta nel cookie `theme` (`light` / `dark`, un anno), scritto da `resources/js/app.js`; il layout legge il cookie e scrive già la classe giusta (senza cookie: scuro).
 - **Copia per la finestrella** (un programma di Windows che non vede i cookie di Edge): `syncTheme()` (`server/app-theme.js`) ricopia il valore valido del cookie in `storage/app/private/theme.txt`, solo se è cambiato, a ogni pagina e subito dopo ogni clic sull'interruttore (`GET /theme/sync`, 204). La cartella `storage` resta durante gli aggiornamenti.
 - Pannelli: classe **`panel`** con le variabili `--color-panel`, `--color-panel-line`, `--color-panel-text` (ridefinite sotto `.dark`) e `--color-panel-hover` (`hover:bg-panel-hover`, etichette dei tasti, icone della guida, fondo delle barre di avanzamento), `border-panel-line` / `divide-panel-line` per le linee. Per cambiare tutti i pannelli basta cambiare queste variabili in `app.css`.
-- Il layout carica `vite(['resources/css/app.css', 'resources/js/app.js'])`; il form in più `vite('resources/js/tab-editor.js')`, l'anteprima `vite('resources/js/tab-pages.js')`. Nessun font da scaricare: font di sistema.
+- Il layout carica `vite(['resources/css/app.css', 'resources/js/app.js'])`; il form in più `vite('resources/js/tab-editor.js')`, l'anteprima `vite('resources/js/tab-pages.js')`, la Libreria `vite('resources/js/library.js')`. Nessun font da scaricare: font di sistema.
 
 ### Intestazione e menu Opzioni
 
@@ -65,7 +65,7 @@
 ### Libreria (`songs.js`, `indexPage`)
 
 **Cosa fa**
-- La pagina "**Libreria**" elenca tutti i brani in una tabella: **Artista originale**, **Titolo**, **Il mio gruppo** ("—" se vuoto), Strumento, **Data ultimo aggiornamento** (`gg/mm/aaaa`, ora locale) e Azioni (Modifica, Scarica / esporta, Stampa, Elimina).
+- La pagina "**Libreria**" elenca tutti i brani in una tabella: una **spunta** per selezionare il brano (vedi "Selezione di più brani"), **Artista originale**, **Titolo**, **Il mio gruppo** ("—" se vuoto), Strumento, **Data ultimo aggiornamento** (`gg/mm/aaaa`, ora locale) e Azioni (Modifica, Scarica / esporta, Stampa, Elimina).
 - In alto la ricerca, con il suggerimento "Cerca per artista, titolo, gruppo o strumento", la lente e l'icona per annullare la ricerca. Ricerca e ordinamento si conservano a vicenda.
 - **Intestazioni ordinabili**: ogni clic su una colonna fa crescente → decrescente → tolta; le colonne si accumulano nell'ordine di scelta. La colonna ordinata mostra una freccia e, se le colonne ordinate sono più di una, il numero di priorità; il tooltip dice cosa farà il clic successivo.
 - Sopra la tabella, solo con almeno un ordinamento, la riga "**Ordinato per:**" con le colonne in ordine di priorità (pillole con la freccia) e l'icona ✕ "Azzera ordinamento", che toglie gli ordinamenti e mantiene la ricerca.
@@ -74,7 +74,26 @@
 
 **Come è fatta**
 - Ricerca: form GET, casella larga `w-128`, `aria-label` "Cerca per artista originale, titolo, il mio gruppo o strumento"; campo nascosto `sort` nel form e `q` nei link delle intestazioni.
-- Riga cliccabile senza JavaScript: il link del titolo ha uno pseudo-elemento `after:absolute after:inset-0` che copre la riga (`<tr class="relative">`); la cella delle azioni sta sopra (`relative z-10`).
+- Riga cliccabile senza JavaScript: il link del titolo ha uno pseudo-elemento `after:absolute after:inset-0` che copre la riga (`<tr class="relative">`); le celle della spunta e delle azioni stanno sopra (`relative z-10`).
+
+### Selezione di più brani (`songs.js`, `selectionBar`; `resources/js/library.js`)
+
+**Cosa fa**
+- Ogni riga della Libreria inizia con una **spunta**; quella dell'intestazione seleziona o deseleziona tutti i brani dell'elenco (con una parte selezionata appare a metà). La spunta non apre l'anteprima; le righe selezionate hanno lo sfondo giallo chiaro (scuro nel tema scuro).
+- Con **un** brano spuntato non cambia niente: valgono le icone della sua riga.
+- Con **due o più** brani spuntati le icone di tutte le righe e il titolo "Azioni" spariscono (la colonna resta larga uguale) e sopra la tabella compare la **barra della selezione**: "3 brani selezionati" e, a destra, le icone:
+  - **Scarica / esporta**: lo stesso menu delle righe, con "Scarica .pdf" (**un solo PDF** con tutti i brani, ognuno su una pagina nuova) e "Scarica .docx" (**uno ZIP** con un .docx per brano), vedi `06-export-e-backup.md`, §1;
+  - **Stampa**: **una sola stampa** con tutti i brani, ognuno su una pagina nuova;
+  - **Elimina**: la stessa finestra di conferma di un brano, con "Eliminare i brani?", "3 brani verranno eliminati definitivamente:" e l'elenco "Artista - Titolo" (con lo scorrimento se sono tanti). Confermando si torna alla Libreria com'era (ricerca e ordinamento) con "3 brani eliminati.";
+  - **Deseleziona tutti** (✕).
+- I brani vanno nell'**ordine di selezione** (nel PDF, nella stampa e nell'elenco della conferma); "Seleziona tutti" li aggiunge nell'ordine dell'elenco.
+- Le **spunte restano** finché la finestra è aperta: cambiando ricerca o ordinamento, ricaricando, aprendo un brano e tornando indietro. Le spunte dei brani che la ricerca nasconde restano e contano per i comandi; la barra lo dice ("(2 non visibili nell'elenco)"). I brani eliminati spariscono dalla selezione.
+
+**Come è fatta**
+- Spunte `data-select-song="<id>"` con `data-song-name="Artista - Titolo"` (dentro un `<label>` che riempie la cella) e `data-select-all`, con `autocomplete="off"` (tornando indietro il browser non rimette le spunte di prima); colore `accent-amber-500`; riga selezionata con l'attributo `data-selected` (`data-selected:bg-amber-50`, `dark:data-selected:bg-amber-950/40`).
+- Con due o più brani `library.js` mette `data-multiple` sulla tabella: `table[data-multiple] [data-row-actions] { visibility: hidden }` (`app.css`) nasconde le icone delle righe e il titolo "Azioni" ma non le celle.
+- Barra `#selection-bar` (classe `panel`, `hidden` finché non servono), solo se l'archivio ha almeno un brano; `data-all-ids`: gli id di tutti i brani (`songIds()`). Conferma `#delete-selection` (popover come quella della riga) con il form `POST /selection`, `_method` = `DELETE`, campi `ids` e `back` (l'indirizzo attuale della Libreria).
+- `resources/js/library.js` (caricato solo nella Libreria, compilato da Vite): tiene in `sessionStorage` (`tab-manager-selection`, letto con `try`) l'elenco `[{ id, name }]` nell'ordine di selezione, senza i brani che non sono in `data-all-ids` (il nome serve per i brani nascosti dalla ricerca); lo rilegge a ogni `pageshow`, così tornando con Indietro le spunte sono quelle attuali. A ogni cambio scrive il conteggio, gli indirizzi `/selection/pdf?ids=…` e `/selection/docx?ids=…`, il `data-print` di Stampa (`/selection/print?ids=…`, stampato da `resources/js/app.js` come le righe), il testo e l'elenco della conferma (`textContent`) e i campi del form.
 
 ### Anteprima (`songs.js`, `showPage`)
 
@@ -110,7 +129,7 @@
 
 **Come è fatta**
 - `<button data-print="/songs/:id/print">`: `resources/js/app.js` toglie il riquadro di una stampa precedente, crea un `<iframe>` largo e alto zero fuori dalla vista (`position: fixed`, `aria-hidden`), ci carica la pagina di stampa e, a pagina caricata e font pronti (`document.fonts.ready`), chiama `contentWindow.print()`. Senza JavaScript il pulsante non fa niente.
-- `printPage`: documento HTML completo senza `layout()`, titolo "Artista - Titolo", solo `vite('resources/css/app.css')` e il foglio di `toHtml()` in `<div class="tab-sheet tab-print">`. Le pagine le fa il browser con le regole di stampa di `app.css`, non `tab-pages.js`.
+- `printPage(songs, title)`: documento HTML completo senza `layout()`, titolo "Artista - Titolo" (più brani selezionati: "Tab Manager brani AAAA-MM-GG HH-MM"), solo `vite('resources/css/app.css')` e, per ogni brano, il foglio di `toHtml()` in `<div class="tab-sheet tab-print">`. Le pagine le fa il browser con le regole di stampa di `app.css`, non `tab-pages.js`.
 
 ### Finestra "Tab-Manager aggiornato alla versione …!" (`updates.js`, `updateNotesDialog`)
 
@@ -179,4 +198,4 @@
 - `.tab-sheet` (editor e anteprima): Lucida Console 12 pt, interlinea `normal` (come l'interlinea singola del .docx), testo scuro, `white-space: pre-wrap`, paragrafi senza margini.
 - Pagine: `.tab-paper` (largo 21 cm, bianco finché lo script non disegna le pagine), `.tab-paper-pages` e `.tab-page` (pagine bianche con l'ombra e, solo nell'editor, il bordo tratteggiato della zona scrivibile, più scuro mentre si scrive), `.tab-page-spacer` (spazio fino alla pagina successiva), `.tab-page-break` (alta 0 nell'anteprima; nell'editor riga tratteggiata grigia con la scritta "Interruzione di pagina", blu quando è selezionata).
 - Selezione a colonna: `.is-column-mode` (puntatore a croce), `.tab-column-selected` e `.tab-column-virtual` (azzurro `#B4D5FE`, anche oltre la fine delle righe corte), `.tab-column-caret` (un cursore lampeggiante per riga).
-- Stampa: `@page` A4 con margini **zero** (senza spazio nei margini il browser non stampa intestazione e piè di pagina) e `.tab-print` (21 cm con 2 cm di `padding`, zona utile 17 cm come nel .docx; `box-decoration-break: clone` ripete il padding a ogni pagina; `print-color-adjust: exact`; `break-inside: avoid` sui paragrafi; `break-before: page` dopo un'interruzione di pagina).
+- Stampa: `@page` A4 con margini **zero** (senza spazio nei margini il browser non stampa intestazione e piè di pagina) e `.tab-print` (21 cm con 2 cm di `padding`, zona utile 17 cm come nel .docx; `box-decoration-break: clone` ripete il padding a ogni pagina; `print-color-adjust: exact`; `break-inside: avoid` sui paragrafi; `break-before: page` dopo un'interruzione di pagina e tra un brano e l'altro, `.tab-print + .tab-print`).

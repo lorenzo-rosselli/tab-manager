@@ -115,10 +115,85 @@ export function downloadMenu(song, buttonClasses = iconLink) {
 const chevron = (direction) => icon(direction === 'asc' ? 'chevron-up' : 'chevron-down');
 
 /*
-| Libreria: l'elenco dei brani, con ricerca e ordinamento (il backup è nel menu Opzioni, server/views/layout.js).
-| data: { songs, search, sortParam, columns } (vedi routes.js).
+| Barra dei brani selezionati con le spunte, sopra la tabella: compare con due o più brani spuntati
+| (resources/js/library.js), al posto delle icone delle righe. Contiene il numero dei brani e i comandi
+| per tutti: "Scarica / esporta" (un solo .pdf o uno ZIP di .docx), "Stampa" (una sola stampa), "Elimina"
+| (conferma con l'elenco dei brani, come quella di un brano) e "Deseleziona tutti".
+| Gli indirizzi (?ids=…, nell'ordine di selezione) e il testo della conferma li scrive library.js.
+| allIds: gli id di tutti i brani dell'archivio, per togliere dalla selezione quelli eliminati.
 */
-export function indexPage({ songs, search, sortParam, columns }) {
+function selectionBar(allIds) {
+    const anchor = '--download-selection';
+    const item = 'flex rounded-md p-1 hover:bg-panel-hover *:size-12';
+    const button = 'cursor-pointer rounded-md p-2 text-gray-600 hover:bg-panel-hover hover:text-gray-900 dark:text-gray-300 dark:hover:text-white';
+    return html`
+<div id="selection-bar" hidden data-all-ids="${allIds.join(',')}"
+     class="mb-3 flex flex-wrap items-center gap-2 rounded-md border panel py-1 pr-1 pl-4 text-sm">
+    <span data-selection-count class="font-medium"></span>
+    <span data-selection-hidden class="text-gray-500 dark:text-gray-400"></span>
+
+    <div class="ml-auto flex items-center gap-1">
+        <button type="button" popovertarget="download-selection" title="Scarica / esporta" aria-label="Scarica / esporta"
+                style="anchor-name: ${anchor}" class="${button}">
+            ${icon('download')}
+        </button>
+        <div id="download-selection" popover data-download-menu aria-label="Scarica / esporta"
+             style="position-anchor: ${anchor}; inset: auto; position-area: bottom; margin: 4px 0; position-try-fallbacks: flip-block"
+             class="flex-col gap-1 rounded-lg border panel p-1 shadow-lg open:flex">
+            <a data-selection-file="pdf" title="Scarica .pdf" aria-label="Scarica .pdf" class="${item}">${icon('file-pdf')}</a>
+            <a data-selection-file="docx" title="Scarica .docx" aria-label="Scarica .docx" class="${item}">${icon('file-docx')}</a>
+        </div>
+
+        <button type="button" data-print="" data-selection-print title="Stampa" aria-label="Stampa" class="${button}">
+            ${icon('printer')}
+        </button>
+
+        <button type="button" popovertarget="delete-selection" title="Elimina" aria-label="Elimina"
+                class="cursor-pointer rounded-md p-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950 dark:hover:text-red-300">
+            ${icon('trash')}
+        </button>
+
+        <button type="button" data-selection-clear title="Deseleziona tutti" aria-label="Deseleziona tutti" class="${button}">
+            ${icon('x-mark')}
+        </button>
+    </div>
+</div>
+
+<div id="delete-selection" popover role="alertdialog" aria-labelledby="delete-selection-title"
+     class="m-auto h-fit w-full max-w-md rounded-lg border panel p-6 text-left shadow-xl backdrop:bg-black/40 dark:backdrop:bg-black/60">
+    <h2 id="delete-selection-title" class="mb-2 text-lg font-semibold">Eliminare i brani?</h2>
+    <p data-delete-text class="mb-2 text-sm text-gray-600 dark:text-gray-300"></p>
+    <ul data-delete-list class="mb-6 max-h-60 list-disc overflow-y-auto pl-5 text-sm text-gray-600 dark:text-gray-300"></ul>
+
+    <div class="flex justify-end gap-2">
+        <button type="button" popovertarget="delete-selection" popovertargetaction="hide"
+                title="Annulla" aria-label="Annulla"
+                class="cursor-pointer rounded-md p-2 text-gray-600 hover:bg-panel-hover hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">
+            ${icon('x-mark')}
+        </button>
+
+        <form method="POST" action="/selection">
+            <input type="hidden" name="_method" value="DELETE">
+            <input type="hidden" name="ids" value="" data-delete-ids>
+            <input type="hidden" name="back" value="" data-delete-back>
+            <button type="submit" title="Conferma eliminazione" aria-label="Conferma eliminazione"
+                    class="cursor-pointer rounded-md bg-red-700 p-2 text-white hover:bg-red-800">
+                ${icon('trash')}
+            </button>
+        </form>
+    </div>
+</div>`;
+}
+
+const checkbox = 'size-4 cursor-pointer accent-amber-500';
+
+/*
+| Libreria: l'elenco dei brani, con ricerca e ordinamento (il backup è nel menu Opzioni, server/views/layout.js).
+| data: { songs, allIds, search, sortParam, columns } (vedi routes.js).
+| La prima colonna ha le spunte per selezionare più brani (resources/js/library.js); quella
+| dell'intestazione seleziona o deseleziona tutti i brani dell'elenco.
+*/
+export function indexPage({ songs, allIds, search, sortParam, columns }) {
     const sorted = columns.filter((column) => column.direction).sort((a, b) => a.position - b.position);
 
     let body;
@@ -152,6 +227,10 @@ export function indexPage({ songs, search, sortParam, columns }) {
             <table class="w-full text-left text-sm">
                 <thead class="bg-gray-50 text-gray-600 dark:bg-gray-950 dark:text-gray-300">
                     <tr>
+                        <th class="w-px py-3 pr-1 pl-4">
+                            <input type="checkbox" data-select-all autocomplete="off" title="Seleziona tutti i brani dell'elenco"
+                                   aria-label="Seleziona tutti i brani dell'elenco" class="${checkbox} align-middle">
+                        </th>
                         ${columns.map((column) => html`
                             <th class="px-4 py-3 font-medium"
                                 ${column.direction && raw(`aria-sort="${column.direction === 'asc' ? 'ascending' : 'descending'}"`)}>
@@ -163,12 +242,18 @@ export function indexPage({ songs, search, sortParam, columns }) {
                                         ${sorted.length > 1 && html`<span class="text-xs">${column.position}</span>`}`}
                                 </a>
                             </th>`)}
-                        <th class="px-4 py-3 font-medium text-right">Azioni</th>
+                        <th class="px-4 py-3 font-medium text-right"><span data-row-actions>Azioni</span></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                     ${songs.map((song) => html`
-                        <tr class="relative hover:bg-gray-100 dark:hover:bg-gray-700/60">
+                        <tr class="relative hover:bg-gray-100 data-selected:bg-amber-50 dark:hover:bg-gray-700/60 dark:data-selected:bg-amber-950/40">
+                            <td class="relative z-10 w-px p-0">
+                                <label class="flex cursor-pointer py-3 pr-1 pl-4">
+                                    <input type="checkbox" data-select-song="${song.id}" data-song-name="${song.artist} - ${song.title}" autocomplete="off"
+                                           aria-label="Seleziona ${song.artist} - ${song.title}" class="${checkbox}">
+                                </label>
+                            </td>
                             <td class="px-4 py-3">${song.artist}</td>
                             <td class="px-4 py-3 font-medium text-gray-900 dark:text-white">
                                 <a href="/songs/${song.id}" class="after:absolute after:inset-0">${song.title}</a>
@@ -177,7 +262,7 @@ export function indexPage({ songs, search, sortParam, columns }) {
                             <td class="px-4 py-3">${instrumentLabel(song.instrument)}</td>
                             <td class="px-4 py-3">${day(song.updated_at)}</td>
                             <td class="relative z-10 px-4 py-3">
-                                <div class="flex items-center justify-end gap-1">
+                                <div data-row-actions class="flex items-center justify-end gap-1">
                                     <a href="/songs/${song.id}/edit" title="Modifica" aria-label="Modifica"
                                        class="rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white">
                                         ${icon('pencil')}
@@ -215,7 +300,11 @@ export function indexPage({ songs, search, sortParam, columns }) {
         </form>
     </div>
 
-    ${body}`;
+    ${allIds.length > 0 && selectionBar(allIds)}
+
+    ${body}
+
+    ${vite('resources/js/library.js')}`;
 }
 
 /*
@@ -260,22 +349,22 @@ export function showPage(song) {
 }
 
 /*
-| Pagina di stampa di un brano: solo il foglio, senza l'intestazione e la struttura comune.
+| Pagina di stampa di uno o più brani: solo i fogli, senza l'intestazione e la struttura comune.
 | Non si apre da sola: il pulsante "Stampa" la carica in un riquadro invisibile e la stampa
 | (resources/js/app.js). Le pagine le fa il browser con le regole di stampa di app.css (.tab-print):
-| A4 con margini di 2 cm, come il file .docx. Il titolo "Artista - Titolo" è anche il nome
-| proposto salvando in PDF.
+| A4 con margini di 2 cm, come il file .docx; ogni brano parte su una pagina nuova. Il titolo
+| ("Artista - Titolo" per un brano) è anche il nome proposto salvando in PDF.
 */
-export function printPage(song) {
+export function printPage(songs, title) {
     return html`<!DOCTYPE html>
 <html lang="it" class="scheme-light">
 <head>
     <meta charset="utf-8">
-    <title>${song.artist} - ${song.title}</title>
+    <title>${title}</title>
     ${vite('resources/css/app.css')}
 </head>
 <body class="bg-white">
-    <div class="tab-sheet tab-print">${raw(toHtml(song.tab))}</div>
+    ${songs.map((song) => html`<div class="tab-sheet tab-print">${raw(toHtml(song.tab))}</div>`)}
 </body>
 </html>
 `;

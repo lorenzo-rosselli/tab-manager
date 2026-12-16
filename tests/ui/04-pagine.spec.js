@@ -238,3 +238,208 @@ test.describe('04 §2 Ripristina backup', () => {
         await expect(dialog.locator('[data-state="error"]')).toContainText("L'archivio dei brani non è stato modificato.");
     });
 });
+
+test.describe('04 §2 Libreria: selezione di più brani', () => {
+    // Brani di prova con un gruppo tutto loro: cercando il gruppo si vedono solo loro (l'archivio è condiviso).
+    async function songs(page, count) {
+        const band = uniqueTitle('Gruppo');
+        const list = [];
+        for (let i = 0; i < count; i++) {
+            const title = uniqueTitle(`Selezione ${i}`);
+            list.push({ id: await createSong(page.request, { title, band }), title, name: `Queen - ${title}` });
+        }
+        return { band, list };
+    }
+    const box = (page, song) => page.locator(`[data-select-song="${song.id}"]`);
+    const bar = (page) => page.locator('#selection-bar');
+    const library = (band) => `/songs?q=${encodeURIComponent(band)}`;
+
+    test('04 §2 con un brano spuntato niente barra e le icone delle righe restano; la spunta non apre l\'anteprima', async ({ page }) => {
+        const { band, list } = await songs(page, 2);
+        await page.goto(library(band));
+        await box(page, list[0]).check();
+        await expect(page).toHaveURL(/\/songs\?q=/);
+        await expect(page.locator('tr', { has: box(page, list[0]) })).toHaveAttribute('data-selected', '');
+        await expect(bar(page)).toBeHidden();
+        await expect(page.locator('tbody [data-row-actions]').first()).toBeVisible();
+        await expect(page.locator('thead [data-row-actions]')).toBeVisible();
+    });
+
+    test('04 §2 con due brani: barra "2 brani selezionati", spariscono le icone delle righe e "Azioni"', async ({ page }) => {
+        const { band, list } = await songs(page, 3);
+        await page.goto(library(band));
+        await box(page, list[0]).check();
+        await box(page, list[1]).check();
+        await expect(bar(page)).toBeVisible();
+        await expect(bar(page)).toContainText('2 brani selezionati');
+        for (const cell of await page.locator('[data-row-actions]').all()) {
+            await expect(cell).toBeHidden();
+        }
+        await box(page, list[1]).uncheck();
+        await expect(bar(page)).toBeHidden();
+        await expect(page.locator('tbody [data-row-actions]').first()).toBeVisible();
+    });
+
+    test('04 §2 Scarica e Stampa valgono per tutti i brani, nell\'ordine di selezione; la stampa è una sola', async ({ page }) => {
+        const { band, list } = await songs(page, 3);
+        await page.goto(library(band));
+        // Ordine di selezione: il terzo, il primo, il secondo.
+        for (const song of [list[2], list[0], list[1]]) await box(page, song).check();
+        const ids = [list[2], list[0], list[1]].map((song) => song.id).join(',');
+
+        await expect(bar(page).locator('[data-selection-file="pdf"]')).toHaveAttribute('href', `/selection/pdf?ids=${ids}`);
+        await expect(bar(page).locator('[data-selection-file="docx"]')).toHaveAttribute('href', `/selection/docx?ids=${ids}`);
+
+        await bar(page).getByRole('button', { name: 'Stampa' }).click();
+        await expect(page.locator('#print-frame')).toHaveAttribute('src', `/selection/print?ids=${ids}`);
+        await expect(page.frameLocator('#print-frame').locator('.tab-print')).toHaveCount(3);
+    });
+
+    test('04 §2 la spunta dell\'intestazione seleziona tutto l\'elenco; Deseleziona tutti toglie le spunte e la barra', async ({ page }) => {
+        const { band, list } = await songs(page, 3);
+        await page.goto(library(band));
+        const all = page.locator('[data-select-all]');
+
+        await all.check();
+        await expect(bar(page)).toContainText('3 brani selezionati');
+        for (const song of list) await expect(box(page, song)).toBeChecked();
+
+        await box(page, list[1]).uncheck();
+        expect(await all.evaluate((input) => input.indeterminate)).toBe(true);
+
+        await bar(page).getByRole('button', { name: 'Deseleziona tutti' }).click();
+        await expect(bar(page)).toBeHidden();
+        for (const song of list) await expect(box(page, song)).not.toBeChecked();
+    });
+
+    test('04 §2 le spunte restano cambiando ricerca e ricaricando; quelle nascoste dalla ricerca contano', async ({ page }) => {
+        const first = await songs(page, 2);
+        const second = await songs(page, 1);
+        await page.goto(library(first.band));
+        await box(page, first.list[0]).check();
+        await box(page, first.list[1]).check();
+
+        await page.goto(library(second.band));
+        await expect(bar(page)).toContainText('2 brani selezionati');
+        await expect(bar(page)).toContainText("(2 non visibili nell'elenco)");
+        await box(page, second.list[0]).check();
+        await expect(bar(page)).toContainText('3 brani selezionati');
+        await expect(bar(page)).toContainText("(2 non visibili nell'elenco)");
+
+        await page.reload();
+        await expect(bar(page)).toContainText('3 brani selezionati');
+        await expect(box(page, second.list[0])).toBeChecked();
+    });
+
+    test('04 §2 Elimina: conferma come quella di un brano, "N brani verranno eliminati" e l\'elenco "Artista - Titolo"', async ({ page }) => {
+        const { band, list } = await songs(page, 2);
+        await page.goto(library(band));
+        await box(page, list[1]).check();
+        await box(page, list[0]).check();
+
+        await bar(page).getByRole('button', { name: 'Elimina' }).click();
+        const dialog = page.locator('#delete-selection');
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toHaveAttribute('role', 'alertdialog');
+        await expect(dialog).toContainText('2 brani verranno eliminati definitivamente:');
+        await expect(dialog.locator('li')).toHaveText([list[1].name, list[0].name]);
+
+        // Annulla non cambia niente.
+        await dialog.getByRole('button', { name: 'Annulla' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(box(page, list[0])).toBeChecked();
+
+        await bar(page).getByRole('button', { name: 'Elimina' }).click();
+        await dialog.getByRole('button', { name: 'Conferma eliminazione' }).click();
+        await expect(page.locator('main')).toContainText('2 brani eliminati.');
+        expect(new URL(page.url()).searchParams.get('q'), 'resta la ricerca').toBe(band);
+        await expect(page.locator('main')).toContainText(`Nessun brano trovato per «${band}».`);
+        await expect(bar(page)).toBeHidden();
+    });
+    test('04 §2 nomi con caratteri speciali: nella conferma sono testo, non HTML (niente codice eseguito)', async ({ page }) => {
+        const band = uniqueTitle('Gruppo');
+        const title = `<img src=x onerror="window.__xss = 1"> ${uniqueTitle('Brano')}`;
+        const strange = { id: await createSong(page.request, { title, band }), name: `Queen - ${title}` };
+        const normal = { id: await createSong(page.request, { band }) };
+        await page.goto(library(band));
+        await box(page, strange).check();
+        await box(page, normal).check();
+        await bar(page).getByRole('button', { name: 'Elimina' }).click();
+        const dialog = page.locator('#delete-selection');
+        await expect(dialog.locator('li').first()).toHaveText(strange.name);
+        await expect(dialog.locator('img')).toHaveCount(0);
+        expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+    });
+
+    test('04 §2 un brano spuntato ed eliminato (dalla sua anteprima) sparisce dalla selezione', async ({ page }) => {
+        const { band, list } = await songs(page, 2);
+        await page.goto(library(band));
+        await box(page, list[0]).check();
+        await box(page, list[1]).check();
+        await expect(bar(page)).toContainText('2 brani selezionati');
+
+        await page.goto(`/songs/${list[0].id}`);
+        await page.getByRole('button', { name: 'Elimina' }).click();
+        await page.getByRole('button', { name: 'Conferma eliminazione' }).click();
+        await expect(page.locator('main')).toContainText('Brano eliminato.');
+
+        await page.goto(library(band));
+        await expect(box(page, list[1])).toBeChecked();
+        await expect(bar(page)).toBeHidden();
+        await expect(page.locator('tbody [data-row-actions]').first()).toBeVisible();
+    });
+
+    test('04 §2 tornando con Indietro dall\'anteprima le spunte sono quelle attuali', async ({ page }) => {
+        const { band, list } = await songs(page, 3);
+        await page.goto(library(band));
+        await box(page, list[0]).check();
+        await box(page, list[1]).check();
+
+        // Si apre un brano cliccando la riga, e da lì si torna indietro.
+        await page.locator('tr', { has: box(page, list[2]) }).getByRole('link', { name: list[2].title }).click();
+        await expect(page).toHaveURL(new RegExp(`/songs/${list[2].id}$`));
+        await page.goBack();
+        await expect(bar(page)).toContainText('2 brani selezionati');
+        await expect(box(page, list[0])).toBeChecked();
+        await expect(box(page, list[2])).not.toBeChecked();
+
+        // Se intanto la selezione cambia (qui: svuotata dall'anteprima), tornando indietro si vede quella nuova.
+        await page.locator('tr', { has: box(page, list[2]) }).getByRole('link', { name: list[2].title }).click();
+        await expect(page).toHaveURL(new RegExp(`/songs/${list[2].id}$`));
+        await page.evaluate(() => sessionStorage.setItem('tab-manager-selection', '[]'));
+        await page.goBack();
+        await expect(bar(page)).toBeHidden();
+        await expect(box(page, list[0])).not.toBeChecked();
+    });
+
+    test('04 §2 "Seleziona tutti" aggiunge i brani nell\'ordine dell\'elenco e non tocca quelli nascosti dalla ricerca', async ({ page }) => {
+        const hidden = await songs(page, 2);
+        const shown = await songs(page, 3);
+        await page.goto(library(hidden.band));
+        await box(page, hidden.list[1]).check();
+        await box(page, hidden.list[0]).check();
+
+        await page.goto(library(shown.band));
+        await page.locator('[data-select-all]').check();
+        await expect(bar(page)).toContainText('5 brani selezionati');
+        const listOrder = await page.locator('[data-select-song]').evaluateAll((boxes) => boxes.map((item) => item.dataset.selectSong));
+        const expected = [hidden.list[1].id, hidden.list[0].id, ...listOrder].join(',');
+        await expect(bar(page).locator('[data-selection-file="pdf"]')).toHaveAttribute('href', `/selection/pdf?ids=${expected}`);
+
+        await page.locator('[data-select-all]').uncheck();
+        await expect(bar(page)).toContainText('2 brani selezionati');
+        await expect(bar(page)).toContainText("(2 non visibili nell'elenco)");
+        for (const song of shown.list) await expect(box(page, song)).not.toBeChecked();
+    });
+    test('04 §2 nella stampa di più brani ogni brano parte su una pagina nuova', async ({ page }) => {
+        const { band, list } = await songs(page, 3);
+        await page.goto(library(band));
+        for (const song of list) await box(page, song).check();
+        await bar(page).getByRole('button', { name: 'Stampa' }).click();
+
+        const sheets = page.frameLocator('#print-frame').locator('.tab-print');
+        await expect(sheets).toHaveCount(3);
+        const breaks = await sheets.evaluateAll((items) => items.map((item) => getComputedStyle(item).breakBefore));
+        expect(breaks).toEqual(['auto', 'page', 'page']);
+    });
+});
