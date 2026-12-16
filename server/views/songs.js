@@ -357,10 +357,13 @@ export function showPage(song) {
 | Modalità leggio (/songs/:id/stand): una pagina a sé, senza intestazione, in cui il foglio riempie la finestra
 | dell'app, ingrandito in modo che se ne veda mezza pagina, e scorre da solo mentre si suona. Le pagine A4 le
 | fa resources/js/tab-pages.js come nell'anteprima; zoom, scorrimento e comandi resources/js/music-stand.js.
-| In alto a destra ✕ (torna all'anteprima); in basso: più lento, velocità (1–5), più veloce, torna all'inizio,
-| avvia / pausa con il conto alla rovescia, zoom meno, zoom (10–100%), zoom più. Mentre scorre i comandi si
+| In alto a destra ✕ (torna all'anteprima); in basso tre blocchi: più lento, velocità (1–5), più veloce;
+| torna all'inizio e avvia / pausa, con sopra il conto alla rovescia; zoom meno, zoom (10–100%), zoom più. Mentre scorre i comandi si
 | nascondono e ricompaiono muovendo il mouse.
 */
+// Tre blocchi in basso (velocità, torna all'inizio e play, zoom), ognuno al centro di un terzo della finestra:
+// il blocco di play è al centro, gli altri due alla stessa distanza a sinistra e a destra.
+const standBlock = 'pointer-events-auto flex items-center gap-1 justify-self-center rounded-full bg-gray-800/90 px-3 py-2 shadow-lg ring-1 ring-white/10';
 const standButton = 'rounded-full p-2 text-gray-200 hover:bg-gray-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 
 export function standPage(song, title) {
@@ -389,29 +392,35 @@ export function standPage(song, title) {
         ${icon('x-mark')}
     </a>
 
-    <div data-stand-controls class="fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-gray-800/90 px-3 py-2 shadow-lg ring-1 ring-white/10 transition-opacity duration-300">
-        <button type="button" data-stand-slower title="Più lento (−)" aria-label="Più lento" class="${standButton}">
-            ${icon('minus')}
-        </button>
-        <span data-stand-speed class="w-24 text-center text-sm text-gray-100 tabular-nums">Velocità 1</span>
-        <button type="button" data-stand-faster title="Più veloce (+)" aria-label="Più veloce" class="${standButton}">
-            ${icon('plus')}
-        </button>
-        <button type="button" data-stand-start title="Torna all'inizio (Home)" aria-label="Torna all'inizio" class="${standButton} ml-2">
-            ${icon('skip-back')}
-        </button>
-        <button type="button" data-stand-play title="Avvia scorrimento (spazio)" aria-label="Avvia scorrimento" class="${standButton}">
-            <span data-stand-icon="play">${icon('play')}</span>
-            <span data-stand-icon="pause" hidden>${icon('pause')}</span>
-        </button>
-        <span data-stand-countdown hidden class="w-40 text-sm text-amber-400 tabular-nums">45 s allo scorrimento</span>
-        <button type="button" data-stand-zoom-out title="Rimpicciolisci (Ctrl −)" aria-label="Rimpicciolisci" class="${standButton} ml-2">
-            ${icon('minus')}
-        </button>
-        <span data-stand-zoom class="w-24 text-center text-sm text-gray-100 tabular-nums">Zoom 100%</span>
-        <button type="button" data-stand-zoom-in title="Ingrandisci (Ctrl +)" aria-label="Ingrandisci" class="${standButton}">
-            ${icon('plus')}
-        </button>
+    <div data-stand-controls class="pointer-events-none fixed inset-x-0 bottom-6 grid grid-cols-3 items-center transition-opacity duration-300">
+        <div data-stand-block="speed" class="${standBlock}">
+            <button type="button" data-stand-slower title="Più lento (−)" aria-label="Più lento" class="${standButton}">
+                ${icon('minus')}
+            </button>
+            <span data-stand-speed class="w-24 text-center text-sm text-gray-100 tabular-nums">Velocità 1</span>
+            <button type="button" data-stand-faster title="Più veloce (+)" aria-label="Più veloce" class="${standButton}">
+                ${icon('plus')}
+            </button>
+        </div>
+        <div data-stand-block="play" class="${standBlock} relative">
+            <span data-stand-countdown hidden class="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-800/90 px-3 py-1 text-sm text-amber-400 tabular-nums shadow-lg ring-1 ring-white/10">45 s allo scorrimento</span>
+            <button type="button" data-stand-start title="Torna all'inizio (Home)" aria-label="Torna all'inizio" class="${standButton}">
+                ${icon('skip-back')}
+            </button>
+            <button type="button" data-stand-play title="Avvia scorrimento (spazio)" aria-label="Avvia scorrimento" class="${standButton}">
+                <span data-stand-icon="play">${icon('play')}</span>
+                <span data-stand-icon="pause" hidden>${icon('pause')}</span>
+            </button>
+        </div>
+        <div data-stand-block="zoom" class="${standBlock}">
+            <button type="button" data-stand-zoom-out title="Rimpicciolisci (Ctrl −)" aria-label="Rimpicciolisci" class="${standButton}">
+                ${icon('minus')}
+            </button>
+            <span data-stand-zoom class="w-24 text-center text-sm text-gray-100 tabular-nums">Zoom 100%</span>
+            <button type="button" data-stand-zoom-in title="Ingrandisci (Ctrl +)" aria-label="Ingrandisci" class="${standButton}">
+                ${icon('plus')}
+            </button>
+        </div>
     </div>
 
     ${vite('resources/js/tab-pages.js')}

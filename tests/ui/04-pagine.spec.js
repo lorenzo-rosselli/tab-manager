@@ -291,6 +291,33 @@ test.describe('04 §2 Modalità leggio', () => {
         expect(order).toEqual(['Più lento', 'Più veloce', 'Torna all\'inizio', 'Avvia scorrimento', 'Rimpicciolisci', 'Ingrandisci']);
     });
 
+    test('04 §2 tre blocchi in basso: velocità, torna all\'inizio e play al centro della finestra, zoom; alla stessa distanza', async ({ page }) => {
+        const id = await createSong(page.request);
+        await page.goto(`/songs/${id}/stand`);
+        await ready(page);
+        const width = page.viewportSize().width;
+        const block = (name) => page.locator(`[data-stand-block="${name}"]`);
+        const center = (box) => box.x + box.width / 2;
+        const [speed, play, zoom] = await Promise.all(['speed', 'play', 'zoom'].map((name) => block(name).boundingBox()));
+        expect(Math.abs(center(play) - width / 2)).toBeLessThan(2); // play al centro della finestra
+        expect(speed.x + speed.width).toBeLessThan(play.x); // stesso ordine, blocchi separati
+        expect(play.x + play.width).toBeLessThan(zoom.x);
+        expect(Math.abs((center(play) - center(speed)) - (center(zoom) - center(play)))).toBeLessThan(2); // equidistanti
+        expect(center(speed)).toBeLessThan(width / 3); // velocità e zoom verso l'esterno
+        expect(center(zoom)).toBeGreaterThan((2 * width) / 3);
+        await expect(block('speed').getByRole('button')).toHaveCount(2);
+        await expect(block('play').getByRole('button')).toHaveCount(2);
+        await expect(block('zoom').getByRole('button')).toHaveCount(2);
+
+        // Il conto alla rovescia compare sopra i due tasti, centrato.
+        await page.keyboard.press(' ');
+        const countdown = await page.locator('[data-stand-countdown]').boundingBox();
+        expect(countdown.y + countdown.height).toBeLessThanOrEqual(play.y);
+        expect(Math.abs(center(countdown) - center(play))).toBeLessThan(2);
+        const playNow = await block('play').boundingBox();
+        expect(playNow).toEqual(play); // il blocco non si allarga
+    });
+
     test('04 §2 si parte fermi, dall\'inizio, velocità 1 e zoom 100%; − e + (pulsanti o tasti) vanno da 1 a 5', async ({ page }) => {
         const id = await longSong(page.request);
         await page.goto(`/songs/${id}/stand`);
