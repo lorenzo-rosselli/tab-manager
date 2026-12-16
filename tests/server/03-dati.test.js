@@ -14,13 +14,14 @@ const {
     findSong, listSongs, allSongs, createSong, updateSong, deleteSong,
 } = await app('server/songs.js');
 const { emptyDocument, paragraphs, hexColor, hasText, toHtml } = await app('server/tab-document.js');
-const { INSTRUMENTS, findInstrument, instrumentLabel, instrumentStrings, defaultStrings } = await app('server/instrument.js');
+const { INSTRUMENTS, findInstrument, instrumentLabel, findTuning, defaultTuning, tuningLabel, tuningDescription, tuningGroups } = await app('server/instrument.js');
 
 const MIGRATIONS = [
     '2026_11_24_182440_create_songs_table',
     '2026_11_25_150000_add_strings_to_songs_table',
     '2026_11_26_150000_keep_existing_songs_at_10pt',
     '2026_12_13_000000_drop_unused_tables',
+    '2026_12_16_000000_add_tuning_to_songs_table',
 ];
 
 before(() => migrate());
@@ -30,10 +31,10 @@ const clear = () => db().exec('DELETE FROM songs');
 describe('03 §1 Tabella songs e migrazioni', () => {
     test('03 §1 la tabella songs ha tutte le colonne del modello dati', () => {
         const columns = db().prepare('PRAGMA table_info(songs)').all().map((column) => column.name);
-        for (const name of ['id', 'title', 'artist', 'band', 'instrument', 'show_instrument', 'show_band', 'tab', 'created_at', 'updated_at', 'strings']) {
+        for (const name of ['id', 'title', 'artist', 'band', 'instrument', 'show_instrument', 'show_band', 'tab', 'created_at', 'updated_at', 'strings', 'tuning']) {
             assert.ok(columns.includes(name), `manca la colonna ${name}`);
         }
-        assert.equal(columns.at(-1), 'strings', '"strings" è aggiunta in fondo dalla seconda migrazione');
+        assert.deepEqual(columns.slice(-2), ['strings', 'tuning'], '"strings" e "tuning" sono aggiunte in fondo dalla seconda e dalla quinta migrazione');
     });
 
     test('03 §1 show_instrument e show_band valgono 0 se non indicati', () => {
@@ -44,7 +45,7 @@ describe('03 §1 Tabella songs e migrazioni', () => {
         assert.equal(row.show_band, 0);
     });
 
-    test('03 §1 la tabella migrations ricorda le quattro migrazioni, nell\'ordine dell\'elenco', () => {
+    test('03 §1 la tabella migrations ricorda le cinque migrazioni, nell\'ordine dell\'elenco', () => {
         const names = db().prepare('SELECT migration FROM migrations ORDER BY id').all().map((row) => row.migration);
         assert.deepEqual(names, MIGRATIONS);
     });
@@ -77,7 +78,7 @@ describe('03 §1 Tabella songs e migrazioni', () => {
     });
 });
 
-describe('03 §1 Migrazioni 3 e 4 su un archivio vecchio', () => {
+describe('03 §1 Migrazioni 3, 4 e 5 su un archivio vecchio', () => {
     // Archivio come prima delle migrazioni 3 e 4: songs con strings, solo le prime due migrazioni registrate,
     // e alcune tabelle di servizio che l'app non usa.
     function oldArchive(file) {
@@ -127,6 +128,32 @@ describe('03 §1 Migrazioni 3 e 4 su un archivio vecchio', () => {
         assert.equal(empty.attrs?.fontSize, '10pt');
         assert.equal(row.updated_at, '2026-01-01 10:00:00');
     });
+
+    test('03 §1 migrazione 5: i brani con il numero di corde prendono l\'accordatura standard; la voce nessuna; updated_at non cambia', async () => {
+        const { execFileSync } = await import('node:child_process');
+        const file = path.join(tempDir, 'vecchio5.sqlite');
+        const old = oldArchive(file);
+        const insert = old.prepare("INSERT INTO songs (title, artist, instrument, strings, tab, updated_at) VALUES (?, 'a', ?, ?, '{}', '2026-01-01 10:00:00')");
+        insert.run('basso4', 'bass', 4);
+        insert.run('basso5', 'bass', 5);
+        insert.run('chitarra', 'guitar', 6);
+        insert.run('voce', 'voice', null);
+        insert.run('senza corde', 'bass', null);
+        old.close();
+
+        execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', appFile('server', 'cli.js'), 'migrate'],
+            { env: { ...process.env, DB_DATABASE: file }, stdio: 'pipe' });
+
+        const after = new DatabaseSync(file, { readOnly: true });
+        const rows = Object.fromEntries(after.prepare('SELECT title, tuning, updated_at FROM songs').all().map((row) => [row.title, row]));
+        after.close();
+        assert.equal(rows.basso4.tuning, '4-standard');
+        assert.equal(rows.basso5.tuning, '5-standard');
+        assert.equal(rows.chitarra.tuning, '6-standard');
+        assert.equal(rows.voce.tuning, null);
+        assert.equal(rows['senza corde'].tuning, null, 'senza numero di corde il form propone la standard');
+        assert.equal(rows.basso4.updated_at, '2026-01-01 10:00:00');
+    });
 });
 
 describe('03 §1 Brani (server/songs.js)', () => {
@@ -140,6 +167,7 @@ describe('03 §1 Brani (server/songs.js)', () => {
         assert.equal(song.band, 'I Rossi');
         assert.equal(song.instrument, 'bass');
         assert.equal(song.strings, 4);
+        assert.equal(song.tuning, '4-standard');
         assert.equal(song.show_instrument, false);
         assert.equal(song.show_band, true);
         assert.deepEqual(song.tab, songData().tab, 'il foglio è già decodificato dal JSON');
@@ -149,8 +177,9 @@ describe('03 §1 Brani (server/songs.js)', () => {
 
     test('03 §1 strings è null se non c\'è; tab è null se il JSON è illeggibile', () => {
         clear();
-        const id = createSong(songData({ instrument: 'voice', strings: null }));
+        const id = createSong(songData({ instrument: 'voice', strings: null, tuning: null }));
         assert.equal(findSong(id).strings, null);
+        assert.equal(findSong(id).tuning, null);
         db().prepare("UPDATE songs SET tab = '{non json' WHERE id = ?").run(id);
         assert.equal(findSong(id).tab, null);
     });
@@ -364,24 +393,66 @@ describe('03 §1 Strumenti (server/instrument.js)', () => {
         for (const item of INSTRUMENTS) assert.ok(item.value.length <= 10);
     });
 
-    test('03 §1 accordature dalla corda più acuta alla più grave', () => {
-        // Accordatura come testo "G D A E", qualunque sia la forma (testo o elenco di note).
-        const tuning = (value, strings) => [].concat(findInstrument(value).tunings[strings]).join(' ');
-        assert.equal(tuning('bass', 4), 'G D A E');
-        assert.equal(tuning('bass', 5), 'G D A E B');
-        assert.equal(tuning('guitar', 6), 'e B G D A E');
-        assert.equal(instrumentStrings('voice').length, 0);
-        assert.equal(instrumentStrings('chords').length, 0);
+    // Le accordature dello strumento come [corde, nome, note], nell'ordine del menu.
+    const tunings = (value) => findInstrument(value).tunings.map((item) => [item.strings, item.name, item.notes.join(' ')]);
+
+    test('03 §1 basso: 4 corde Standard, Drop D, Mezzo tono sotto, Un tono sotto, Drop C; 5 corde Standard, Mezzo tono sotto, Drop A, Con il Do acuto; 6 corde Standard', () => {
+        assert.deepEqual(tunings('bass'), [
+            [4, 'Standard', 'G D A E'],
+            [4, 'Drop D', 'G D A D'],
+            [4, 'Mezzo tono sotto', 'F# C# G# D#'],
+            [4, 'Un tono sotto', 'F C G D'],
+            [4, 'Drop C', 'F C G C'],
+            [5, 'Standard', 'G D A E B'],
+            [5, 'Mezzo tono sotto', 'F# C# G# D# A#'],
+            [5, 'Drop A', 'G D A E A'],
+            [5, 'Con il Do acuto', 'C G D A E'],
+            [6, 'Standard', 'C G D A E B'],
+        ]);
     });
 
-    test('03 §1 instrumentLabel, instrumentStrings e defaultStrings', () => {
+    test('03 §1 chitarra a 6 corde: Standard, Drop D, Mezzo tono sotto, Un tono sotto, Drop C, Drop C#, DADGAD, Open G, Open D; a 7 corde: Standard, Drop A (corda più acuta in minuscolo)', () => {
+        assert.deepEqual(tunings('guitar'), [
+            [6, 'Standard', 'e B G D A E'],
+            [6, 'Drop D', 'e B G D A D'],
+            [6, 'Mezzo tono sotto', 'd# A# F# C# G# D#'],
+            [6, 'Un tono sotto', 'd A F C G D'],
+            [6, 'Drop C', 'd A F C G C'],
+            [6, 'Drop C#', 'd# A# F# C# G# C#'],
+            [6, 'DADGAD', 'd A G D A D'],
+            [6, 'Open G', 'd B G D G D'],
+            [6, 'Open D', 'd A F# D A D'],
+            [7, 'Standard', 'e B G D A E B'],
+            [7, 'Drop A', 'e B G D A E A'],
+        ]);
+    });
+
+    test('03 §1 note dalla corda più acuta alla più grave, solo diesis (niente bemolle); voce senza accordature', () => {
+        for (const item of [...findInstrument('bass').tunings, ...findInstrument('guitar').tunings]) {
+            assert.equal(item.notes.length, item.strings, item.key);
+            for (const note of item.notes) assert.match(note, /^[A-Ga-g]#?$/, `${item.key}: ${note}`);
+        }
+        assert.deepEqual(findInstrument('voice').tunings, []);
+        assert.deepEqual(findInstrument('chords').tunings, []);
+    });
+
+    test('03 §1 chiavi uniche per strumento; findTuning, defaultTuning (la standard), tuningLabel, tuningGroups e tuningDescription', () => {
+        for (const value of ['bass', 'guitar']) {
+            const keys = findInstrument(value).tunings.map((item) => item.key);
+            assert.equal(new Set(keys).size, keys.length, value);
+        }
         assert.equal(instrumentLabel('chords'), 'Voce + Accordi');
-        assert.deepEqual(instrumentStrings('bass'), [4, 5]);
-        assert.deepEqual(instrumentStrings('guitar'), [6]);
-        assert.deepEqual(instrumentStrings('voice'), []);
-        assert.equal(defaultStrings('bass'), 4);
-        assert.equal(defaultStrings('guitar'), 6);
-        assert.equal(defaultStrings('voice'), null);
-        assert.equal(defaultStrings('chords'), null);
+        assert.equal(findTuning('bass', '4-drop-d').notes.join(' '), 'G D A D');
+        assert.equal(findTuning('guitar', '4-drop-d'), null, 'una chiave del basso non vale per la chitarra');
+        assert.equal(findTuning('voice', '4-standard'), null);
+        assert.equal(defaultTuning('bass').key, '4-standard');
+        assert.equal(defaultTuning('guitar').key, '6-standard');
+        assert.equal(defaultTuning('voice'), null);
+        assert.equal(defaultTuning('chords'), null);
+        assert.equal(tuningLabel(findTuning('bass', '4-drop-d')), 'Drop D (G D A D)');
+        assert.deepEqual(tuningGroups('bass').map((group) => [group.label, group.tunings.length]), [['4 corde', 5], ['5 corde', 4], ['6 corde', 1]]);
+        assert.deepEqual(tuningGroups('guitar').map((group) => [group.label, group.tunings.length]), [['6 corde', 9], ['7 corde', 2]]);
+        assert.deepEqual(tuningGroups('voice'), []);
+        assert.equal(tuningDescription(findTuning('bass', '4-drop-d')), '4 corde, Drop D: G D A D');
     });
 });

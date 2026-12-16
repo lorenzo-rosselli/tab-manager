@@ -13,7 +13,7 @@
 | file .pdf la usa per chiedere a Edge la pagina di stampa. Alla fine tutto si cancella.
 */
 
-import { cpSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
+import { cpSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -57,10 +57,48 @@ export const statePath = (name) => appFile('storage', 'app', 'private', name);
 export const logPath = appFile('storage', 'logs', 'tab-manager.log');
 export const versionPath = appFile('windows', 'version.txt');
 
+/*
+| Errori provocati apposta (03 §2: un errore imprevisto si scrive nel registro e il server resta acceso).
+| logError() dell'app scrive l'errore nel registro e lo stampa nel terminale (console.error). Nei test che lo
+| provocano apposta, expectErrors(t) cattura la stampa per la durata del test (l'errore è vero: nessuna
+| simulazione) e restituisce l'elenco degli errori, che il test controlla. Gli altri errori si vedono nel
+| terminale come sempre, e il controllo di fine file li trova nel registro.
+*/
+const expectedLogEntries = [];
+export function expectErrors(t) {
+    const caught = [];
+    t.mock.method(console, 'error', (error) => {
+        caught.push(error);
+        expectedLogEntries.push(String(error?.stack ?? error));
+    });
+    return caught;
+}
+
+// Righe del registro: ogni errore inizia con "[data ISO] " (vedi logError in server/app.js).
+function logEntries() {
+    if (!existsSync(logPath)) return [];
+    return readFileSync(logPath, 'utf8')
+        .split(/^\[\d{4}-\d{2}-\d{2}T[^\]]*\] /m)
+        .slice(1)
+        .map((entry) => entry.replace(/\n$/, ''));
+}
+
+// Controllo di fine file: nel registro devono esserci solo gli errori provocati apposta (expectErrors).
+function unexpectedLogEntries() {
+    const expected = [...expectedLogEntries];
+    return logEntries().filter((entry) => {
+        const index = expected.indexOf(entry);
+        if (index === -1) return true;
+        expected.splice(index, 1);
+        return false;
+    });
+}
+
 // Alla fine di tutti i test del file: prima si chiude l'archivio di prova (Windows non lascia cancellare un
 // file aperto), poi si tolgono i collegamenti (solo i collegamenti: node_modules e public/build del progetto
 // restano) e si cancella la cartella temporanea. Se non si riesce resta solo un avviso.
 after(async () => {
+    const unexpected = unexpectedLogEntries();
     const { closeDb } = await app('server/db.js');
     closeDb();
     for (const where of links) {
@@ -76,6 +114,9 @@ after(async () => {
         rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } catch (error) {
         console.warn(`Cartella temporanea dei test non cancellata (${error.code}): ${tempDir}`);
+    }
+    if (unexpected.length) {
+        throw new Error(`Errori inattesi nel registro dell'app (storage/logs/tab-manager.log), ${unexpected.length}:\n\n${unexpected.join('\n\n')}`);
     }
 });
 
@@ -115,7 +156,7 @@ export function formFields(overrides = {}) {
         title: 'Another One Bites the Dust',
         band: '',
         instrument: 'bass',
-        strings: '4',
+        tuning: '4-standard',
         show_instrument: '0',
         show_band: '0',
         tab: JSON.stringify(doc(p('G|-----5-----|'))),
@@ -131,6 +172,7 @@ export function songData(overrides = {}) {
         band: null,
         instrument: 'bass',
         strings: 4,
+        tuning: '4-standard',
         show_instrument: false,
         show_band: false,
         tab: doc(p('G|-----5-----|')),

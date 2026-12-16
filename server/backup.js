@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { databasePath } from './config.js';
 import { db } from './db.js';
-import { docxFilename, generateDocx } from './docx.js';
+import { docxFiles } from './docx.js';
 import { allSongs } from './songs.js';
 
 // Quante copie automatiche tenere nella cartella Backup (le più vecchie vengono cancellate).
@@ -33,8 +33,9 @@ export function backupFolder() {
 
 const pad = (n) => String(n).padStart(2, '0');
 
-// Data e ora locali: "2026-11-25 17-05-12" (seconds = false: "2026-11-25 17-05").
-function stamp(date, seconds = true) {
+// Data e ora locali: "2026-11-25 17-05-12" (seconds = false: "2026-11-25 17-05"). La usano anche i file
+// dei brani selezionati nella Libreria (server/selection.js).
+export function stamp(date, seconds = true) {
     const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     const time = `${pad(date.getHours())}-${pad(date.getMinutes())}` + (seconds ? `-${pad(date.getSeconds())}` : '');
     return `${day} ${time}`;
@@ -106,15 +107,9 @@ export async function backupZip(date = new Date()) {
     const files = {};
 
     // I brani in .docx, con nomi diversi anche se due brani hanno lo stesso artista e titolo.
-    const used = new Set();
-    for (const song of allSongs()) {
-        const name = docxFilename(song).replace(/\.docx$/, '');
-        let file = name;
-        for (let n = 2; used.has(file.toLocaleLowerCase('it')); n++) {
-            file = `${name} (${n})`;
-        }
-        used.add(file.toLocaleLowerCase('it'));
-        files[`Brani/${file}.docx`] = new Uint8Array(await generateDocx(song));
+    const songs = await docxFiles(allSongs());
+    for (const [file, content] of Object.entries(songs)) {
+        files[`Brani/${file}`] = content;
     }
 
     const copy = path.join(tmpdir(), `tab-db-${process.pid}-${Date.now()}.sqlite`);
@@ -127,7 +122,7 @@ export async function backupZip(date = new Date()) {
         }
     }
 
-    files['LEGGIMI.txt'] = strToU8(readme(used.size, date));
+    files['LEGGIMI.txt'] = strToU8(readme(Object.keys(songs).length, date));
 
     return Buffer.from(zipSync(files, { level: 6, mtime: date }));
 }

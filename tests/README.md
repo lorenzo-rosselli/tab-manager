@@ -90,6 +90,14 @@ Cosa usano (ogni file di test ha i suoi):
   fa girare insieme, non si contendono lo stesso profilo;
 - **nessuna chiamata a Internet**: GitHub è simulato.
 
+**Errori nel registro.** Quando l'app incontra un errore imprevisto lo scrive nel registro
+`storage/logs/tab-manager.log` (della copia) e lo stampa nel terminale. Alcuni test lo provocano apposta (form
+oltre i 20 MB, ripristino oltre i 500 MB, .pdf senza Edge): l'errore è vero, non simulato, ma `expectErrors(t)`
+di `helpers.js` ne cattura la stampa per la durata del test, che poi controlla che sia proprio quello atteso.
+Così nell'uscita dei test restano solo gli errori inattesi. Alla fine di ogni file di test, inoltre, il registro
+deve contenere **solo** gli errori provocati apposta: un errore in più (anche in una pagina che ha risposto) fa
+fallire il file, con l'elenco degli errori trovati.
+
 Alla fine la cartella temporanea si cancella (prima si tolgono i collegamenti, quindi `node_modules` e
 `public/build` del progetto restano). Se un'esecuzione viene interrotta a metà, nella cartella temporanea di
 Windows può restare una cartella `tab-manager-test-…`: si può cancellare (dentro ci sono solo copie e

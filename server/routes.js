@@ -13,6 +13,10 @@
 |   GET    /songs/:id/docx       scarica il .docx
 |   GET    /songs/:id/pdf        scarica il .pdf (lo crea Edge senza finestra, vedi pdf.js)
 |   GET    /songs/:id/print      pagina di stampa del foglio (aperta dal pulsante "Stampa")
+|   GET    /selection/print      pagina di stampa dei brani selezionati nella Libreria (?ids=3,1,2, in quell'ordine)
+|   GET    /selection/pdf        un solo .pdf con i brani selezionati (con un solo brano: il suo .pdf)
+|   GET    /selection/docx       ZIP con i .docx dei brani selezionati (con un solo brano: il suo .docx)
+|   DELETE /selection            elimina i brani selezionati (campi ids e back)
 |   GET    /backup               scarica lo ZIP di backup (tutti i brani in .docx + database)
 |   POST   /backup/restore       ripristina un backup (ZIP o .sqlite nel corpo della richiesta; JSON)
 |   GET    /theme/sync           ricopia il tema del cookie nel file della finestrella di avvio (204)
@@ -31,9 +35,10 @@ import { windowTitle } from './app-version.js';
 import { backupZip, zipName } from './backup.js';
 import { RestoreError, restoreBackup } from './restore.js';
 import { docxFilename, generateDocx } from './docx.js';
+import { selectionFilename, selectionZip } from './selection.js';
 import { flash, pullFlash } from './flash.js';
 import { generatePdf, pdfFilename } from './pdf.js';
-import { createSong, deleteSong, findSong, listSongs, SORTABLE, updateSong } from './songs.js';
+import { createSong, deleteSong, deleteSongs, findSong, findSongs, listSongs, songIds, SORTABLE, updateSong } from './songs.js';
 import * as updates from './update-checker.js';
 import { pullNotes } from './update-notes.js';
 import { cleanInput, validateSong } from './validation.js';
@@ -115,6 +120,20 @@ function sortColumns(sorts, search) {
 // Gestori asincroni: un errore va al gestore degli errori di app.js.
 const run = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
+/*
+| Brani selezionati con le spunte della Libreria (resources/js/library.js): ?ids=3,1,2, nell'ordine di
+| selezione. Gli id che non esistono si ignorano; nessun brano: pagina "non trovata".
+*/
+function withSelection(handler) {
+    return run((req, res, next) => {
+        const songs = findSongs(String(req.query.ids ?? '').split(','));
+        return songs.length ? handler(req, res, songs, next) : notFound(req, res);
+    });
+}
+
+const songTitle = (song) => `${song.artist} - ${song.title}`;
+const selectionPrintPath = (songs) => `/selection/print?ids=${songs.map((song) => song.id).join(',')}`;
+
 // Il brano dell'indirizzo (:id), oppure la pagina "non trovata".
 function withSong(handler) {
     return run((req, res, next) => {
@@ -159,6 +178,7 @@ export function routes() {
         const { status } = pullFlash(req, res);
         sendPage(req, res, indexPage({
             songs: listSongs({ search, sorts }),
+            allIds: songIds(),
             search,
             sortParam: sortParam(sorts),
             columns: sortColumns(sorts, search),
@@ -198,13 +218,45 @@ export function routes() {
     }));
 
     router.get('/songs/:id/pdf', withSong(async (req, res, song) => {
-        const buffer = await generatePdf(song);
+        const buffer = await generatePdf(`/songs/${song.id}/print`);
         res.attachment(pdfFilename(song)).type('application/pdf').send(buffer);
     }));
 
     router.get('/songs/:id/print', withSong((req, res, song) => {
-        res.type('html').send(String(printPage(song)));
+        res.type('html').send(String(printPage([song], songTitle(song))));
     }));
+
+    // Brani selezionati nella Libreria: una sola stampa, un solo .pdf o uno ZIP di .docx, nell'ordine di selezione.
+    router.get('/selection/print', withSelection((req, res, songs) => {
+        const title = songs.length === 1 ? songTitle(songs[0]) : selectionFilename('pdf').replace(/\.pdf$/, '');
+        res.type('html').send(String(printPage(songs, title)));
+    }));
+
+    router.get('/selection/pdf', withSelection(async (req, res, songs) => {
+        const buffer = await generatePdf(selectionPrintPath(songs));
+        res.attachment(songs.length === 1 ? pdfFilename(songs[0]) : selectionFilename('pdf')).type('application/pdf').send(buffer);
+    }));
+
+    router.get('/selection/docx', withSelection(async (req, res, songs) => {
+        if (songs.length === 1) {
+            return res.attachment(docxFilename(songs[0]))
+                .type('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+                .send(await generateDocx(songs[0]));
+        }
+        const date = new Date();
+        return res.attachment(selectionFilename('zip', date)).type('application/zip').send(await selectionZip(songs, date));
+    }));
+
+    // Elimina i brani selezionati (conferma nella Libreria) e torna alla Libreria com'era (campo back:
+    // l'indirizzo della Libreria con ricerca e ordinamento; un altro indirizzo non si segue).
+    router.delete('/selection', (req, res) => {
+        const deleted = deleteSongs(String(req.body?.ids ?? '').split(','));
+        if (deleted > 0) {
+            flash(res, { status: deleted === 1 ? 'Brano eliminato.' : `${deleted} brani eliminati.` });
+        }
+        const back = String(req.body?.back ?? '');
+        res.redirect(/^\/songs(\?[^\\]*)?$/.test(back) ? back : '/songs');
+    });
 
     router.get('/backup', run(async (req, res) => {
         const date = new Date();

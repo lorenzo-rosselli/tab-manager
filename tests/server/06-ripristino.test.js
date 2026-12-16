@@ -170,7 +170,8 @@ describe('06 §2 Ripristino: copie e migrazioni', () => {
         assert.deepEqual(titles(), ['Vecchio']);
         const columns = db().prepare('PRAGMA table_info(songs)').all().map((column) => column.name);
         assert.ok(columns.includes('strings'), 'migrazione 2 eseguita');
-        assert.equal(db().prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 4);
+        assert.ok(columns.includes('tuning'), 'migrazione 5 eseguita');
+        assert.equal(db().prepare('SELECT COUNT(*) AS n FROM migrations').get().n, 5);
     });
 
     test('06 §2 i file di appoggio di SQLite (-journal, -wal, -shm) dell\'archivio di prima vengono tolti', async () => {

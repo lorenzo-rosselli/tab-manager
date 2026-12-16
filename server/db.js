@@ -153,6 +153,20 @@ const MIGRATIONS = [
             database.exec(`DELETE FROM "migrations" WHERE "migration" LIKE '0001_01_01_%'`);
         },
     },
+    {
+        // Accordatura dei brani ("4-standard", "6-drop-d"…, vedi server/instrument.js). I brani già salvati
+        // con il numero di corde prendono l'accordatura standard di quel numero di corde (quella che il
+        // pulsante "Inserisci tabulatura vuota" usava): per loro non cambia niente. updated_at non cambia.
+        name: '2026_12_16_000000_add_tuning_to_songs_table',
+        up(database) {
+            const columns = database.prepare('PRAGMA table_info("songs")').all().map((column) => column.name);
+            if (!columns.includes('tuning')) {
+                database.exec('ALTER TABLE "songs" ADD COLUMN "tuning" varchar');
+            }
+            database.exec(`UPDATE "songs" SET "tuning" = "strings" || '-standard'
+                WHERE "tuning" IS NULL AND "strings" IS NOT NULL AND "instrument" IN ('bass', 'guitar')`);
+        },
+    },
 ];
 
 // Nomi delle migrazioni che questa versione dell'app conosce: il ripristino rifiuta un backup che ne ha

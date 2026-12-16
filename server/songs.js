@@ -4,7 +4,8 @@
 |--------------------------------------------------------------------------
 | Le costanti sono usate dal form (barra di formattazione), dalla lettura del foglio
 | (tab-document.js) e dal file .docx (docx.js).
-| Un brano letto dall'archivio è un oggetto con: id, artist, title, band, instrument, strings,
+| Un brano letto dall'archivio è un oggetto con: id, artist, title, band, instrument, strings (numero di corde),
+| tuning (chiave dell'accordatura, vedi instrument.js),
 | show_instrument e show_band (vero/falso), tab (il foglio, già decodificato dal JSON),
 | created_at e updated_at.
 */
@@ -128,7 +129,7 @@ export function allSongs() {
     return db().prepare('SELECT * FROM "songs" ORDER BY "artist" ASC, "title" ASC').all().map(toSong);
 }
 
-const COLUMNS = ['title', 'artist', 'band', 'instrument', 'strings', 'show_instrument', 'show_band', 'tab'];
+const COLUMNS = ['title', 'artist', 'band', 'instrument', 'strings', 'tuning', 'show_instrument', 'show_band', 'tab'];
 
 function values(data) {
     return COLUMNS.map((column) => {
@@ -168,4 +169,38 @@ export function updateSong(song, data) {
 
 export function deleteSong(id) {
     db().prepare('DELETE FROM "songs" WHERE "id" = ?').run(id);
+}
+
+// Id validi e senza doppioni, nell'ordine dato (le spunte della Libreria arrivano come testo): ["3", "x", "3", "7"] → [3, 7].
+function cleanIds(ids) {
+    return [...new Set([].concat(ids).map(String).filter((id) => /^\d+$/.test(id)).map(Number))];
+}
+
+/*
+| Brani selezionati con le spunte della Libreria, nell'ordine di selezione (l'ordine degli id).
+| Gli id che non esistono si ignorano. Gli id passano come un solo parametro JSON (json_each), così non
+| c'è un limite al loro numero.
+*/
+export function findSongs(ids) {
+    const list = cleanIds(ids);
+    if (list.length === 0) {
+        return [];
+    }
+    const rows = db().prepare('SELECT * FROM "songs" WHERE "id" IN (SELECT "value" FROM json_each(?))').all(JSON.stringify(list));
+    const byId = new Map(rows.map((row) => [Number(row.id), row]));
+    return list.filter((id) => byId.has(id)).map((id) => toSong(byId.get(id)));
+}
+
+// Elimina i brani selezionati, tutti insieme (una sola istruzione: o tutti o nessuno). Restituisce quanti.
+export function deleteSongs(ids) {
+    const list = cleanIds(ids);
+    if (list.length === 0) {
+        return 0;
+    }
+    return Number(db().prepare('DELETE FROM "songs" WHERE "id" IN (SELECT "value" FROM json_each(?))').run(JSON.stringify(list)).changes);
+}
+
+// Id di tutti i brani dell'archivio: la Libreria li usa per togliere dalla selezione i brani eliminati.
+export function songIds() {
+    return db().prepare('SELECT "id" FROM "songs" ORDER BY "id"').all().map((row) => Number(row.id));
 }

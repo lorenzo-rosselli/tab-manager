@@ -25,7 +25,7 @@
 
 **Struttura della cartella del progetto**:
 - `server/`: il server (Node.js, moduli ES); `server/views/` le pagine; `server/icons/` le icone SVG; `server/cli.js` i comandi per gli script di Windows (vedi §6);
-- `resources/`: i sorgenti compilati da Vite (`css/app.css`, `js/app.js`, `js/tab-editor.js` con la cartella `js/tab-editor/`, `js/tab-pages.js`);
+- `resources/`: i sorgenti compilati da Vite (`css/app.css`, `js/app.js`, `js/tab-editor.js` con la cartella `js/tab-editor/`, `js/tab-pages.js`, `js/library.js`);
 - `public/`: icona dell'app (`favicon.svg`, `favicon.ico`) e, dopo `npm run build`, `public/build` (non su git);
 - `storage/app/private/`: piccoli file di stato (tema per la finestrella di avvio, elenco delle Release, note dell'ultimo aggiornamento, richiesta di aggiornamento); `storage/logs/tab-manager.log`: errori del server (entrambi non su git);
 - `database/`: solo un `.gitignore` (qui finirebbe l'archivio se mancasse `DB_DATABASE`);

@@ -4,7 +4,7 @@
 
 import { test, expect } from '@playwright/test';
 import {
-    createSong, uniqueTitle, doc, p, text, headerLine,
+    createSong, uniqueTitle, doc, p, text, headerLine, infoLine,
     sheet, sheetDoc, sheetLines, sheetNodes, cursorAtLine, paste, isOpen,
 } from './helpers.js';
 
@@ -34,31 +34,60 @@ async function charPoint(page, line, n) {
 }
 
 test.describe('05 §2 Campi del form', () => {
-    test('05 §2 Corde: basso "4 corde" e "5 corde" (proposto 4), chitarra "6 corde", voce solo "—" e menu disattivato', async ({ page }) => {
+    test('05 §2 Accordatura: solo quelle dello strumento, sotto "4 corde" / "5 corde" non selezionabili; proposta la standard; voce solo "—" e menu disattivato', async ({ page }) => {
         await page.goto('/songs/create');
-        const visible = () => page.locator('#strings option:not([hidden])').allTextContents().then((items) => items.map((item) => item.trim()));
+        const visible = () => page.locator('#tuning option:not([hidden])').allTextContents().then((items) => items.map((item) => item.trim()));
+        // Il menu come si vede: gruppi visibili (intestazione) e voci visibili, nell'ordine.
+        const menu = () => page.locator('#tuning').evaluate((select) => [...select.children]
+            .filter((child) => !child.hidden)
+            .flatMap((child) => child.tagName === 'OPTGROUP'
+                ? [`[${child.label}]`, ...[...child.children].filter((option) => !option.hidden).map((option) => option.textContent.trim())]
+                : [child.textContent.trim()]));
         await expect(page.locator('#instrument')).toHaveValue('bass');
-        expect(await visible()).toEqual(['4 corde', '5 corde']);
-        await expect(page.locator('#strings')).toHaveValue('4');
+        expect(await menu()).toEqual([
+            '[4 corde]', 'Standard (G D A E)', 'Drop D (G D A D)', 'Mezzo tono sotto (F# C# G# D#)',
+            'Un tono sotto (F C G D)', 'Drop C (F C G C)',
+            '[5 corde]', 'Standard (G D A E B)', 'Mezzo tono sotto (F# C# G# D# A#)', 'Drop A (G D A E A)',
+            'Con il Do acuto (C G D A E)',
+            '[6 corde]', 'Standard (C G D A E B)',
+        ]);
+        await expect(page.locator('#tuning')).toHaveValue('4-standard');
+        await page.selectOption('#tuning', '5-drop-a');
         await page.selectOption('#instrument', 'guitar');
-        expect(await visible()).toEqual(['6 corde']);
-        await expect(page.locator('#strings')).toHaveValue('6');
+        expect((await visible()).length).toBe(11);
+        expect((await menu()).slice(0, 2)).toEqual(['[6 corde]', 'Standard (e B G D A E)']);
+        await expect(page.locator('#tuning')).toHaveValue('6-standard');
         await page.selectOption('#instrument', 'voice');
         expect(await visible()).toEqual(['—']);
-        await expect(page.locator('#strings')).toBeDisabled();
+        await expect(page.locator('#tuning')).toBeDisabled();
     });
 
-    test('05 §2 "Inserisci tabulatura vuota" è attivo solo con il numero di corde (il tooltip dice quante)', async ({ page }) => {
+    test('05 §2 l\'accordatura scelta si salva con il brano e si ritrova riaprendolo', async ({ page }) => {
+        await page.goto('/songs/create');
+        await page.fill('#artist', 'Queen');
+        await page.fill('#title', uniqueTitle('Accordatura'));
+        await page.selectOption('#tuning', '4-drop-d');
+        await sheet(page).click();
+        await page.keyboard.type('testo');
+        await page.getByRole('button', { name: 'Salva brano' }).click();
+        await expect(page.locator('main')).toContainText('Brano salvato.');
+        await page.goto(`${new URL(page.url()).pathname}/edit`);
+        await expect(page.locator('#tuning')).toHaveValue('4-drop-d');
+    });
+
+    test('05 §2 "Inserisci tabulatura vuota" è attivo solo con un\'accordatura (il tooltip dice quale)', async ({ page }) => {
         await page.goto('/songs/create');
         await expect(page.locator('#tab-staff')).toBeEnabled();
-        await expect(page.locator('#tab-staff')).toHaveAttribute('title', /4 corde/);
+        await expect(page.locator('#tab-staff')).toHaveAttribute('title', 'Inserisci tabulatura vuota (4 corde, Standard: G D A E)');
+        await page.selectOption('#tuning', '5-drop-a');
+        await expect(page.locator('#tab-staff')).toHaveAttribute('title', 'Inserisci tabulatura vuota (5 corde, Drop A: G D A E A)');
         await page.selectOption('#instrument', 'voice');
         await expect(page.locator('#tab-staff')).toBeDisabled();
     });
 });
 
 test.describe('05 §2 Righe automatiche', () => {
-    test('05 §2 "Artista - Titolo" centrata, grassetto, 16 pt; "Strumento: Basso - gruppo" centrata, corsivo, 8 pt, solo con le spunte', async ({ page }) => {
+    test('05 §2 "Artista - Titolo" centrata, grassetto, 16 pt; "Strumento: Basso (accordatura) - gruppo" centrata, corsivo, 8 pt, solo con le spunte', async ({ page }) => {
         await page.goto('/songs/create');
         await page.fill('#artist', 'Queen');
         await page.fill('#title', 'Bites');
@@ -76,7 +105,7 @@ test.describe('05 §2 Righe automatiche', () => {
         await page.check('#show_band');
         nodes = await sheetNodes(page);
         const info = nodes.find((node) => node.attrs?.auto === 'info');
-        expect(info.content[0].text).toBe('Strumento: Basso - I Rossi');
+        expect(info.content[0].text).toBe('Strumento: Basso (4 corde, Standard: G D A E) - I Rossi');
         expect(info.attrs.textAlign).toBe('center');
         expect(info.content[0].marks.some((mark) => mark.type === 'italic')).toBe(true);
         expect(info.content[0].marks.find((mark) => mark.type === 'textStyle').attrs.fontSize).toBe('8pt');
@@ -143,6 +172,40 @@ test.describe('05 §2 Righe automatiche', () => {
         expect(header.content[0].text).toBe('Queen - Bites Dust');
         expect(header.attrs.textAlign).toBe('left');
     });
+
+    test('05 §2 accanto allo strumento l\'accordatura scelta, che segue il menu; la voce non ne ha', async ({ page }) => {
+        await page.goto('/songs/create');
+        await page.fill('#artist', 'Queen');
+        await page.fill('#title', 'Bites');
+        await page.check('#show_instrument');
+        const info = async () => (await sheetNodes(page)).find((node) => node.attrs?.auto === 'info')?.content[0].text;
+        expect(await info()).toBe('Strumento: Basso (4 corde, Standard: G D A E)');
+        await page.selectOption('#tuning', '4-half-down');
+        expect(await info()).toBe('Strumento: Basso (4 corde, Mezzo tono sotto: F# C# G# D#)');
+        await page.selectOption('#instrument', 'guitar');
+        expect(await info()).toBe('Strumento: Chitarra (6 corde, Standard: e B G D A E)');
+        await page.selectOption('#instrument', 'voice');
+        expect(await info()).toBe('Strumento: Voce');
+    });
+
+    test('05 §2 brano salvato con la riga "Strumento: Basso": all\'apertura diventa "Strumento: Basso (4 corde, Standard: G D A E)", senza contare come modifica', async ({ page }) => {
+        const id = await createSong(page.request, {
+            title: 'Vecchio', show_instrument: '1',
+            tab: doc(headerLine('Queen - Vecchio'), infoLine('Strumento: Basso'), p('G|-----|')),
+        });
+        await page.goto(`/songs/${id}/edit`);
+        const info = (await sheetNodes(page)).find((node) => node.attrs?.auto === 'info');
+        expect(info.content[0].text).toBe('Strumento: Basso (4 corde, Standard: G D A E)');
+        // Uscire subito non chiede conferma: la riga aggiornata non è una modifica dell'utente.
+        await page.locator('#form-cancel').click();
+        await expect(page).toHaveURL(new RegExp(`/songs/${id}$`));
+    });
+
+    test('05 §2 all\'apertura non si aggiungono righe automatiche ai brani salvati senza', async ({ page }) => {
+        const id = await createSong(page.request, { title: 'Senza righe', show_instrument: '1', tab: doc(p('G|-----|')) });
+        await page.goto(`/songs/${id}/edit`);
+        expect(await sheetLines(page)).toEqual(['G|-----|']);
+    });
 });
 
 test.describe('05 §2 Tabulatura vuota', () => {
@@ -165,9 +228,28 @@ test.describe('05 §2 Tabulatura vuota', () => {
         await page.locator('#tab-staff').click();
         expect((await sheetLines(page)).slice(-6)).toEqual(['e', 'B', 'G', 'D', 'A', 'E'].map(STAFF));
         await page.selectOption('#instrument', 'bass');
-        await page.selectOption('#strings', '5');
+        await page.selectOption('#tuning', '5-standard');
         await page.locator('#tab-staff').click();
         expect((await sheetLines(page)).slice(-5)).toEqual(['G', 'D', 'A', 'E', 'B'].map(STAFF));
+    });
+
+    test('05 §2 le note dell\'accordatura scelta; con i diesis le barre restano sulla stessa colonna ("G |", "F#|")', async ({ page }) => {
+        await page.goto('/songs/create');
+        await page.selectOption('#tuning', '4-drop-d');
+        await page.locator('#tab-staff').click();
+        expect(await sheetLines(page)).toEqual(['G', 'D', 'A', 'D'].map(STAFF));
+
+        await page.selectOption('#instrument', 'guitar');
+        await page.selectOption('#tuning', '6-open-d');
+        await page.locator('#tab-staff').click();
+        const lines = (await sheetLines(page)).slice(-6);
+        expect(lines).toEqual(['d ', 'A ', 'F#', 'D ', 'A ', 'D '].map(STAFF));
+        expect(new Set(lines.map((line) => line.indexOf('|')))).toEqual(new Set([2]));
+        expect(new Set(lines.map((line) => line.length)).size).toBe(1);
+
+        await page.selectOption('#tuning', '6-half-down');
+        await page.locator('#tab-staff').click();
+        expect((await sheetLines(page)).slice(-6)).toEqual(['d#', 'A#', 'F#', 'C#', 'G#', 'D#'].map(STAFF));
     });
 
     test('05 §2 su un foglio vuoto la tabulatura parte dalla prima riga', async ({ page }) => {

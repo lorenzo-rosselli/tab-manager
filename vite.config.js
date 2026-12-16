@@ -44,7 +44,7 @@ export default defineConfig(({ command }) => ({
         emptyOutDir: true,
         manifest: 'manifest.json',
         rollupOptions: {
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/tab-editor.js', 'resources/js/tab-pages.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/tab-editor.js', 'resources/js/tab-pages.js', 'resources/js/library.js', 'resources/js/music-stand.js'],
         },
     },
     server: {

@@ -227,6 +227,21 @@
     break-before: page;
 }
 
+/* Più brani nella stessa stampa (brani selezionati nella Libreria): ognuno parte su una pagina nuova. */
+.tab-print + .tab-print {
+    break-before: page;
+}
+
+/*
+| Libreria con due o più brani selezionati (resources/js/library.js mette data-multiple sulla tabella):
+| le icone delle righe e il titolo "Azioni" spariscono (solo il contenuto: le celle restano, con il loro
+| sfondo), al loro posto c'è la barra della selezione. La colonna resta larga uguale, così la tabella
+| non cambia forma.
+*/
+table[data-multiple] [data-row-actions] {
+    visibility: hidden;
+}
+
 /*
 | Note della Release nella finestra dopo un aggiornamento: HTML generato dal Markdown scritto su
 | GitHub (titoli, paragrafi, elenchi, link, codice). Il reset di Tailwind toglie gli stili di

@@ -1,12 +1,14 @@
 /*
 |--------------------------------------------------------------------------
-| Foglio: numero di corde e tabulatura vuota
+| Foglio: accordatura e tabulatura vuota
 |--------------------------------------------------------------------------
 | Fa parte dell'editor del foglio (resources/js/tab-editor.js).
-| Numero di corde (campo accanto allo strumento): il menu mostra solo le scelte dello strumento e propone la
-| prima (basso 4, chitarra 6); per la voce resta "—" ed è disattivato. Con un numero di corde scelto, il
-| pulsante "Inserisci tabulatura vuota" aggiunge in fondo al foglio una riga per corda, per esempio "G|"
-| seguito da 38 trattini.
+| Accordatura (campo accanto allo strumento): il menu mostra solo le accordature dello strumento, sotto
+| un'intestazione non selezionabile per numero di corde ("4 corde", "5 corde"), e propone la
+| prima (basso 4 corde standard, chitarra 6 corde standard); per la voce resta "—" ed è disattivato. Con
+| un'accordatura scelta, il pulsante "Inserisci tabulatura vuota" aggiunge in fondo al foglio una riga per
+| corda con il nome della sua nota, per esempio "G|" seguito da 38 trattini. Con le note in diesis i nomi
+| più corti si completano con uno spazio ("G |", "F#|"), così le barre restano sulla stessa colonna.
 */
 
 import { Selection } from '@tiptap/pm/state';
@@ -14,14 +16,21 @@ import { DEFAULT_SIZE } from './toolbar.js';
 
 const STAFF_DASHES = 38; // trattini di ogni riga della tabulatura vuota ("G|" + 38 = 40 caratteri)
 
-// Menu delle corde e pulsante "Inserisci tabulatura vuota" del form.
+// Righe della tabulatura vuota per le note date (dalla corda più acuta): i nomi più corti si completano con
+// spazi, così le barre "|" stanno tutte sulla stessa colonna. ["F#", "C", "G"] → ["F#|---…", "C |---…", "G |---…"].
+export function staffLines(notes) {
+    const width = Math.max(...notes.map((note) => note.length));
+    return notes.map((note) => `${note.padEnd(width)}|${'-'.repeat(STAFF_DASHES)}`);
+}
+
+// Menu delle accordature e pulsante "Inserisci tabulatura vuota" del form.
 export function setupStaff(editor, form, fields) {
-    const stringsSelect = form.elements.strings;
+    const stringsSelect = fields.tuning;
     const sizeSelect = document.getElementById('tab-size');
     const staffButton = document.getElementById('tab-staff');
 
-    // Nel menu delle corde mostra solo le scelte dello strumento (basso: 4 e 5; chitarra: 6).
-    // Se la scelta attuale non vale per lo strumento (o non c'è), propone la prima: basso 4, chitarra 6.
+    // Nel menu mostra solo le accordature dello strumento.
+    // Se la scelta attuale non vale per lo strumento (o non c'è), propone la prima: la standard.
     // La voce non ha scelte: resta solo "—" e il menu è disattivato.
     function syncStrings() {
         const options = [...stringsSelect.options];
@@ -33,6 +42,10 @@ export function setupStaff(editor, form, fields) {
             option.hidden = !visible;
             option.disabled = !visible;
         });
+        // Gruppi per numero di corde ("4 corde", non selezionabili): solo quelli dello strumento.
+        stringsSelect.querySelectorAll('optgroup').forEach((group) => {
+            group.hidden = group.dataset.instrument !== fields.instrument.value;
+        });
 
         if (!own.includes(stringsSelect.selectedOptions[0])) {
             (own[0] ?? empty).selected = true;
@@ -41,14 +54,14 @@ export function setupStaff(editor, form, fields) {
         refreshStaffButton();
     }
 
-    // Il pulsante della tabulatura vuota è attivo solo con un numero di corde scelto.
+    // Il pulsante della tabulatura vuota è attivo solo con un'accordatura scelta.
     function refreshStaffButton() {
-        const strings = stringsSelect.disabled ? '' : stringsSelect.value;
+        const option = stringsSelect.disabled || stringsSelect.value === '' ? null : stringsSelect.selectedOptions[0];
 
-        staffButton.disabled = strings === '';
-        staffButton.title = strings === ''
-            ? 'Inserisci tabulatura vuota (scegli prima il numero di corde)'
-            : `Inserisci tabulatura vuota (${strings} corde)`;
+        staffButton.disabled = !option;
+        staffButton.title = option
+            ? `Inserisci tabulatura vuota (${option.dataset.description})`
+            : "Inserisci tabulatura vuota (scegli prima l'accordatura)";
     }
 
     // Aggiunge in fondo al foglio una tabulatura vuota: un paragrafo per corda, dalla più acuta
@@ -56,9 +69,9 @@ export function setupStaff(editor, form, fields) {
     // Tra il testo sopra e la tabulatura resta una riga vuota: se il foglio finisce già con una riga
     // vuota si usa quella. In cima al foglio o a una pagina nuova la tabulatura parte dalla prima riga.
     function insertStaff() {
-        const tuning = stringsSelect.selectedOptions[0]?.dataset.tuning;
+        const notes = stringsSelect.selectedOptions[0]?.dataset.notes;
 
-        if (!tuning) {
+        if (!notes) {
             return;
         }
 
@@ -69,9 +82,7 @@ export function setupStaff(editor, form, fields) {
         const custom = Number(sizeSelect.value) !== DEFAULT_SIZE;
         const marks = custom ? [schema.marks.textStyle.create({ fontSize: size })] : [];
         const attrs = custom ? { fontSize: size } : null; // anche la riga vuota di distacco (EmptyLineFont)
-        const lines = tuning.split(' ').map((name) => (
-            schema.nodes.paragraph.create(attrs, schema.text(`${name}|${'-'.repeat(STAFF_DASHES)}`, marks))
-        ));
+        const lines = staffLines(notes.split(' ')).map((line) => schema.nodes.paragraph.create(attrs, schema.text(line, marks)));
         const end = doc.content.size;
         const last = doc.lastChild;
         const lastEmpty = last.type.name === 'paragraph' && last.content.size === 0;

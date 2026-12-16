@@ -93,6 +93,26 @@ export function docxFilename(song) {
     return `${songFilename(song)}.docx`;
 }
 
+/*
+| I file .docx di più brani, per uno ZIP (backup e brani selezionati nella Libreria):
+| { "Artista - Titolo.docx": contenuto }. Due brani con lo stesso nome (maiuscole e minuscole non contano)
+| diventano "Artista - Titolo (2).docx", "(3)"…
+*/
+export async function docxFiles(songs) {
+    const files = {};
+    const used = new Set();
+    for (const song of songs) {
+        const name = songFilename(song);
+        let file = name;
+        for (let n = 2; used.has(file.toLocaleLowerCase('it')); n++) {
+            file = `${name} (${n})`;
+        }
+        used.add(file.toLocaleLowerCase('it'));
+        files[`${file}.docx`] = new Uint8Array(await generateDocx(song));
+    }
+    return files;
+}
+
 // Nome dei file del brano senza estensione ("Artista - Titolo"), ripulito dai caratteri non validi per
 // Windows e dagli spazi doppi; "tabulatura" se non resta nessuna lettera o cifra (per esempio "-" con artista e
 // titolo fatti solo di caratteri non validi). Lo usano il file .docx, il file .pdf e il backup.
