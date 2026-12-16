@@ -40,7 +40,7 @@ describe('03 §2 Rotte e pagine', () => {
     });
 
     test('03 §2 brano inesistente, id non numerico e indirizzo sconosciuto: "Pagina non trovata" (404) con "Torna alla Libreria"', async () => {
-        for (const url of ['/songs/999999', '/songs/abc', '/songs/abc/edit', '/songs/999999/docx', '/indirizzo-sconosciuto']) {
+        for (const url of ['/songs/999999', '/songs/abc', '/songs/abc/edit', '/songs/999999/docx', '/songs/999999/stand', '/indirizzo-sconosciuto']) {
             const { response, body } = await page(url);
             assert.equal(response.status, 404, url);
             assert.ok(body.includes('Pagina non trovata'), url);
@@ -212,6 +212,20 @@ describe('03 §2 Download, stampa, backup e tema', () => {
         assert.equal(response.status, 200);
         assert.match(body, /<title>Queen - Another One Bites the Dust<\/title>/);
         assert.ok(body.includes('tab-print'));
+    });
+
+    test('03 §2 GET /songs/:id/stand: la modalità leggio, una pagina a sé con il foglio e senza l\'intestazione dell\'app', async () => {
+        clear();
+        const id = createSong(songData());
+        const { response, body } = await page(`/songs/${id}/stand`);
+        assert.equal(response.status, 200);
+        assert.match(body, /<title>Tab-Manager[^<]*<\/title>/, 'il titolo della finestra di tutte le pagine');
+        assert.ok(body.includes('data-stand'));
+        assert.ok(body.includes(`data-back="/songs/${id}"`));
+        assert.ok(body.includes('data-paginate'));
+        assert.ok(body.includes('G|-----5-----|'), 'il foglio');
+        assert.ok(!body.includes('<header'), 'senza intestazione');
+        assert.ok(body.includes('Esci dalla modalità leggio'));
     });
 
     test('03 §2 GET /backup: lo ZIP "Tab Manager backup AAAA-MM-GG HH-MM.zip" con i brani, il database e il LEGGIMI', async () => {

@@ -85,6 +85,7 @@ La connessione (`db()`) si apre la prima volta che serve, con `PRAGMA foreign_ke
 | GET | `/songs/:id/pdf` | Scarica il .pdf |
 | GET | `/songs/:id/docx` | Scarica il .docx |
 | GET | `/songs/:id/print` | Pagina di stampa (pulsante "Stampa" e file .pdf) |
+| GET | `/songs/:id/stand` | Modalità leggio (vedi `04-pagine.md`, §2) |
 | GET | `/selection/print` | Pagina di stampa dei brani selezionati (`?ids=3,1,2`, in quell'ordine) |
 | GET | `/selection/pdf` | Un solo .pdf dei brani selezionati |
 | GET | `/selection/docx` | ZIP dei .docx dei brani selezionati |

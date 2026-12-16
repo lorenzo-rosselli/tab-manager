@@ -107,6 +107,14 @@ if (escapeTarget) {
     });
 }
 
+// Tornando dalla modalità leggio (con Indietro o con Esc / ✕ del leggio) il browser rimette il focus
+// sull'icona del leggio e, dopo un tasto, la mostra con il contorno del focus: lo si toglie.
+window.addEventListener('pageshow', () => {
+    if (document.activeElement?.id === 'music-stand-open') {
+        document.activeElement.blur();
+    }
+});
+
 // Pulsante "Aggiornamento disponibile": stato aggiornato in background. data-refresh-in dice fra quanti
 // secondi l'elenco delle Release va riscaricato (0 = subito); la risposta dice se mostrare il pulsante
 // e quando ricontrollare. Se la richiesta non riesce si riprova fra 15 minuti, senza cambiare niente.

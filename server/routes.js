@@ -13,6 +13,7 @@
 |   GET    /songs/:id/docx       scarica il .docx
 |   GET    /songs/:id/pdf        scarica il .pdf (lo crea Edge senza finestra, vedi pdf.js)
 |   GET    /songs/:id/print      pagina di stampa del foglio (aperta dal pulsante "Stampa")
+|   GET    /songs/:id/stand      modalità leggio (il foglio grande, che scorre da solo)
 |   GET    /selection/print      pagina di stampa dei brani selezionati nella Libreria (?ids=3,1,2, in quell'ordine)
 |   GET    /selection/pdf        un solo .pdf con i brani selezionati (con un solo brano: il suo .pdf)
 |   GET    /selection/docx       ZIP con i .docx dei brani selezionati (con un solo brano: il suo .docx)
@@ -44,7 +45,7 @@ import { pullNotes } from './update-notes.js';
 import { cleanInput, validateSong } from './validation.js';
 import { formPage } from './views/form.js';
 import { layout } from './views/layout.js';
-import { indexPage, indexUrl, messagePage, printPage, showPage } from './views/songs.js';
+import { indexPage, indexUrl, messagePage, printPage, showPage, standPage } from './views/songs.js';
 
 /*
 | Pagina completa: contenuto + struttura comune. A ogni pagina: note dell'ultimo aggiornamento
@@ -224,6 +225,11 @@ export function routes() {
 
     router.get('/songs/:id/print', withSong((req, res, song) => {
         res.type('html').send(String(printPage([song], songTitle(song))));
+    }));
+
+    // Modalità leggio: pagina a sé, senza la struttura comune (niente intestazione né messaggi).
+    router.get('/songs/:id/stand', withSong((req, res, song) => {
+        res.type('html').send(String(standPage(song, windowTitle())));
     }));
 
     // Brani selezionati nella Libreria: una sola stampa, un solo .pdf o uno ZIP di .docx, nell'ordine di selezione.

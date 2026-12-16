@@ -32,7 +32,7 @@ Non cerca e non genera le tabulature da sola: le scrivi o le incolli tu su un **
 L'icona **"i"** accanto a "Tabulatura" spiega questi pulsanti e tutte le scorciatoie da tastiera.
 4. **Salva** una volta terminato il lavoro.
 5. Nell'elenco dei brani (la **Libreria**) puoi cercare, ordinare per colonna e, per ogni brano, aprirlo, modificarlo, stamparlo, scaricarlo o eliminarlo. Con le spunte all'inizio delle righe selezioni più brani: li stampi o li scarichi tutti insieme (un solo PDF, oppure uno ZIP di file .docx) o li elimini.
-6. **Mentre suoni**: nella pagina del brano, l'icona del **leggio** (in alto a destra del foglio) lo mostra grande nella finestra e lo fa scorrere da solo. Barra spaziatrice per avviare e fermare, **−** e **+** per le tre velocità, **Esc** per uscire.
+6. **Mentre suoni**: nella pagina del brano, l'icona del **leggio** (in alto a destra del foglio) lo mostra grande nella finestra e lo fa scorrere da solo, dopo 45 secondi per darti il tempo di prepararti. Barra spaziatrice per avviare e fermare, **−** e **+** per le cinque velocità, **Ctrl −** e **Ctrl +** per rimpicciolire o ingrandire il foglio, **Esc** per uscire.
 
 ## I tuoi brani e i backup
 

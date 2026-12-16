@@ -22,7 +22,7 @@
 - La scelta sta nel cookie `theme` (`light` / `dark`, un anno), scritto da `resources/js/app.js`; il layout legge il cookie e scrive già la classe giusta (senza cookie: scuro).
 - **Copia per la finestrella** (un programma di Windows che non vede i cookie di Edge): `syncTheme()` (`server/app-theme.js`) ricopia il valore valido del cookie in `storage/app/private/theme.txt`, solo se è cambiato, a ogni pagina e subito dopo ogni clic sull'interruttore (`GET /theme/sync`, 204). La cartella `storage` resta durante gli aggiornamenti.
 - Pannelli: classe **`panel`** con le variabili `--color-panel`, `--color-panel-line`, `--color-panel-text` (ridefinite sotto `.dark`) e `--color-panel-hover` (`hover:bg-panel-hover`, etichette dei tasti, icone della guida, fondo delle barre di avanzamento), `border-panel-line` / `divide-panel-line` per le linee. Per cambiare tutti i pannelli basta cambiare queste variabili in `app.css`.
-- Il layout carica `vite(['resources/css/app.css', 'resources/js/app.js'])`; il form in più `vite('resources/js/tab-editor.js')`, l'anteprima `vite('resources/js/tab-pages.js')` e `vite('resources/js/music-stand.js')`, la Libreria `vite('resources/js/library.js')`. Nessun font da scaricare: font di sistema.
+- Il layout carica `vite(['resources/css/app.css', 'resources/js/app.js'])`; il form in più `vite('resources/js/tab-editor.js')`, l'anteprima `vite('resources/js/tab-pages.js')`, la Libreria `vite('resources/js/library.js')`. Nessun font da scaricare: font di sistema.
 
 ### Intestazione e menu Opzioni
 
@@ -99,30 +99,33 @@
 
 **Cosa fa**
 - Titolo, artista, riga "Strumento: … – Il mio gruppo: …" (il gruppo solo se c'è) e, sulla stessa riga del titolo, le icone **Torna all'elenco**, **Modifica**, **Scarica / esporta**, **Stampa**, **Elimina**.
-- Sotto, il **foglio** sulle stesse pagine A4 del form, pulite (senza bordo tratteggiato né scritta dell'interruzione). Nell'angolo in alto a destra del foglio, sotto le altre icone, l'icona **Modalità leggio**, grande il doppio delle altre (vedi sotto).
-- **Esc** torna all'elenco; se è aperta una modale, un menu o il leggio, Esc chiude solo quello.
+- Sotto, il **foglio** sulle stesse pagine A4 del form, pulite (senza bordo tratteggiato né scritta dell'interruzione). Nell'angolo in alto a destra del foglio, sotto le altre icone, l'icona **Modalità leggio** (28 px, più grande delle altre), che apre il leggio (vedi sotto). Tornando dal leggio l'icona non resta evidenziata dal contorno del focus.
+- **Esc** torna all'elenco; se è aperta una modale o un menu, Esc chiude solo quello.
 
 **Come è fatta**
 - Il foglio è l'HTML di `toHtml()` in un elemento con `data-paginate`, impaginato da `resources/js/tab-pages.js`. L'indirizzo di Esc è in `data-escape-to`; il tasto lo gestisce `resources/js/app.js`.
+- Icona del leggio: link `#music-stand-open` a `/songs/:id/stand` (`[&_svg]:size-7`); a ogni `pageshow`, se ha il focus, `resources/js/app.js` lo toglie (`blur()`).
 
-### Modalità leggio (`songs.js`, `musicStand`; `resources/js/music-stand.js`)
+### Modalità leggio (`songs.js`, `standPage`; `resources/js/music-stand.js`)
 
 **Cosa fa**
-- Serve a leggere il brano mentre si suona. L'icona del leggio apre il foglio intero (righe automatiche comprese) nella **finestra dell'app** (non a schermo intero), su sfondo scuro, ingrandito in modo che nella finestra se ne veda **mezza pagina**, senza superare la larghezza della finestra. Si parte sempre dall'inizio del foglio, fermi.
-- In basso i comandi: **Più lento** (−), la velocità ("Velocità 2"), **Più veloce** (+), **Torna all'inizio**, **Avvia / Pausa** e **Esci** (✕).
-- **Avvia / Pausa** come in un lettore multimediale, anche con la **barra spaziatrice**: il foglio scorre da solo; a fine foglio si ferma e premendo di nuovo riparte dall'inizio.
-- **Tre velocità**, in righe del foglio al minuto (righe senza formattazione propria, Lucida Console 12 pt), così non dipendono dallo schermo: **1 = 15**, **2 = 30**, **3 = 45**. Si cambiano con i pulsanti o con i tasti − e + (anche mentre scorre); a ogni apertura si riparte dalla 2.
-- **Torna all'inizio** (anche con il tasto **Home**) riporta subito all'inizio del foglio, come "brano precedente" in un lettore: se stava scorrendo continua a scorrere, se era in pausa resta in pausa.
+- Serve a leggere il brano mentre si suona. È una **pagina a sé** (`/songs/:id/stand`), senza intestazione, con una sola barra di scorrimento: il foglio intero (righe automatiche comprese) riempie la finestra dell'app (non lo schermo intero), su sfondo scuro, ingrandito in modo che al 100% se ne veda **mezza pagina**, senza superare la larghezza della finestra. Si parte sempre dall'inizio del foglio, fermi, alla velocità 1 e con lo zoom al 100%.
+- In alto a destra **Esci** (✕). In basso, in quest'ordine: **Più lento** (−), la velocità ("Velocità 1"), **Più veloce** (+), **Torna all'inizio**, **Avvia / Pausa** (con accanto il conto alla rovescia), **Rimpicciolisci** (−), lo zoom ("Zoom 100%"), **Ingrandisci** (+).
+- **Avvia / Pausa** come in un lettore multimediale, anche con la **barra spaziatrice**. Partendo dall'inizio del foglio (la prima volta, dopo "Torna all'inizio" da fermi, dopo la fine del foglio) lo scorrimento parte dopo **45 secondi**, con "Parte tra 45 s" che scende accanto al pulsante (che diventa "Parti subito": premendolo si parte subito). Ripartendo da una pausa a metà foglio si parte subito. A fine foglio si ferma; premendo di nuovo riparte dall'inizio.
+- **Cinque velocità**, in righe del foglio al minuto (righe senza formattazione propria, Lucida Console 12 pt), così non dipendono dallo schermo né dallo zoom: **1 = 10**, **2 = 15**, **3 = 20**, **4 = 25**, **5 = 30**. Si cambiano con i pulsanti o con i tasti − e + (anche mentre scorre); a ogni apertura si riparte dalla 1.
+- **Zoom** del solo foglio, non della finestra: dal **100%** al **10%**, di 10 in 10, con i pulsanti o con **Ctrl −** / **Ctrl +** (che nel leggio non ingrandiscono la finestra); si tiene il punto del foglio in cui si era. A ogni apertura si riparte dal 100%.
+- **Torna all'inizio** (anche con il tasto **Home**) riporta subito all'inizio del foglio, come "brano precedente" in un lettore: se stava scorrendo continua a scorrere (senza attesa), se era in pausa resta in pausa.
 - Frecce, Pagina su / giù e rotella scorrono a mano, anche mentre va: lo scorrimento riparte da lì.
-- Mentre scorre, comandi e puntatore spariscono dopo 2,5 secondi senza muovere il mouse e ricompaiono muovendolo; da fermi restano visibili.
+- Mentre scorre, comandi, ✕ e puntatore spariscono dopo 2,5 secondi senza muovere il mouse e ricompaiono muovendolo; da fermi e durante il conto alla rovescia restano visibili.
 - Finché il leggio è aperto lo schermo non si spegne (dove il browser lo permette).
-- **Esc** o **Esci** chiudono il leggio e lasciano l'anteprima com'era (un altro Esc torna all'elenco).
+- **Esc** o **Esci** tornano all'anteprima del brano com'era (un altro Esc torna all'elenco); se il leggio è stato aperto direttamente, aprono l'anteprima.
 
 **Come è fatta**
-- `<dialog id="music-stand">` modale (`showModal()`, Esc lo chiude), grande quanto la finestra e con lo scorrimento al suo interno; icona `music-stand` nell'angolo del riquadro del foglio (`#music-stand-open`), 40 px (`[&_svg]:size-10`).
-- `resources/js/music-stand.js`: all'apertura copia il foglio già diviso in pagine (`[data-paginate]`) e lo ingrandisce con la proprietà CSS `zoom` = il minore tra 2 × altezza della finestra / altezza della pagina e (larghezza della finestra − 32 px) / larghezza della pagina; lo ricalcola quando cambia la finestra, tenendo il punto. `SPEEDS = [15, 30, 45]`; i pixel al secondo vengono dall'altezza di una riga misurata nel foglio ingrandito. Lo scorrimento usa `requestAnimationFrame` con il tempo trascorso tra un fotogramma e l'altro; se `scrollTop` è cambiato da fuori (scorrimento a mano) riparte da lì.
-- Tasti ascoltati sul documento mentre il leggio è aperto (Ctrl, Alt e Cmd esclusi, così Ctrl + / Ctrl − restano lo zoom del browser); la barra spaziatrice è bloccata anche al rilascio, perché non "clicchi" il pulsante con il focus; cliccando i comandi il focus resta sul leggio (`mousedown` senza effetto).
-- Comandi nascosti con le classi `opacity-0` (comandi) e `cursor-none` (leggio). Schermo acceso con la Screen Wake Lock API (`navigator.wakeLock`), richiesta di nuovo quando la finestra torna visibile e rilasciata alla chiusura.
+- `GET /songs/:id/stand` → `standPage(song, title)`: documento HTML completo senza `layout()` (come la pagina di stampa), titolo `windowTitle()`, tema scuro fisso; `<body data-stand data-back="/songs/:id">`; il foglio in `[data-stand-view]` con `data-paginate`; `vite('resources/css/app.css')`, `vite('resources/js/tab-pages.js')` e `vite('resources/js/music-stand.js')`.
+- `resources/js/music-stand.js`: aspetta `document.fonts.ready` (dopo l'ultima impaginazione di `tab-pages.js`, che misura le righe senza zoom; fino ad allora il foglio è nascosto, poi `<body>` ha `data-stand-ready`) e ingrandisce `[data-stand-view]` con la proprietà CSS `zoom` = il minore tra 2 × altezza della finestra / altezza della pagina e (larghezza della finestra − 32 px) / larghezza della pagina, per la percentuale dello zoom (`ZOOMS`, 10–100); lo ricalcola quando cambia la finestra o lo zoom, tenendo il punto. `SPEEDS = [10, 15, 20, 25, 30]`, `START_DELAY = 45`; i pixel al secondo vengono dall'altezza di una riga misurata nel foglio ingrandito. Lo scorrimento è quello del documento (`document.scrollingElement`), con `requestAnimationFrame` e il tempo trascorso tra un fotogramma e l'altro; se `scrollTop` è cambiato da fuori (scorrimento a mano) riparte da lì.
+- Tasti sul documento (Alt e Cmd esclusi): spazio, − / +, Home, Esc; con Ctrl solo − / + (zoom del foglio, `preventDefault` sullo zoom del browser). La barra spaziatrice è bloccata anche al rilascio, perché non "clicchi" il pulsante con il focus; cliccando i comandi il focus non si sposta (`mousedown` senza effetto).
+- Esc / ✕: `history.back()` se si arriva dall'anteprima (`document.referrer`), altrimenti `location.replace('/songs/:id')`. Tornando al leggio con Avanti (cache del browser) si riparte fermi dall'inizio.
+- Comandi e ✕ nascosti con `opacity-0`, puntatore con `cursor-none` su `<body>`. Schermo acceso con la Screen Wake Lock API (`navigator.wakeLock`), richiesta di nuovo quando la finestra torna visibile.
 
 ### Conferma di eliminazione (`songs.js`, `deleteButton`)
 

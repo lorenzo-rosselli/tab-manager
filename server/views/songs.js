@@ -312,7 +312,7 @@ export function indexPage({ songs, allIds, search, sortParam, columns }) {
 | disegnate da resources/js/tab-pages.js (data-paginate) dietro al testo. toHtml() fa l'escaping di
 | tutto il testo, quindi il risultato si inserisce così com'è.
 | data-escape-to: il tasto Esc porta alla Libreria (resources/js/app.js).
-| L'icona del leggio, nell'angolo in alto a destra del foglio, apre la modalità leggio (musicStand()).
+| L'icona del leggio, nell'angolo in alto a destra del foglio, apre la modalità leggio (standPage(), /songs/:id/stand).
 */
 export function showPage(song) {
     return html`
@@ -340,57 +340,85 @@ export function showPage(song) {
     </div>
 
     <div class="relative overflow-x-auto rounded-md bg-gray-200 p-6 dark:bg-gray-800 sm:p-10">
-        <button type="button" id="music-stand-open" title="Modalità leggio" aria-label="Modalità leggio"
-                class="absolute top-2 right-2 rounded-md p-2 text-gray-600 [&_svg]:size-10 hover:bg-gray-300 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+        <a href="/songs/${song.id}/stand" id="music-stand-open" title="Modalità leggio" aria-label="Modalità leggio"
+           class="absolute top-2 right-2 rounded-md p-2 text-gray-600 hover:bg-gray-300 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white [&_svg]:size-7">
             ${icon('music-stand')}
-        </button>
+        </a>
         <div class="tab-paper" data-paginate>
             <div class="tab-paper-pages" aria-hidden="true"></div>
             <div class="tab-sheet">${raw(toHtml(song.tab))}</div>
         </div>
     </div>
 
-    ${musicStand()}
-
-    ${vite('resources/js/tab-pages.js')}
-    ${vite('resources/js/music-stand.js')}`;
+    ${vite('resources/js/tab-pages.js')}`;
 }
 
 /*
-| Modalità leggio: il foglio riempie la finestra dell'app, ingrandito in modo che se ne veda mezza pagina,
-| e scorre da solo mentre si suona. È un <dialog> modale (Esc lo chiude); il foglio lo copia e lo fa
-| scorrere resources/js/music-stand.js. In basso i comandi: più lento, velocità (1–3), più veloce,
-| torna all'inizio, avvia / pausa, esci; mentre scorre si nascondono e ricompaiono muovendo il mouse.
+| Modalità leggio (/songs/:id/stand): una pagina a sé, senza intestazione, in cui il foglio riempie la finestra
+| dell'app, ingrandito in modo che se ne veda mezza pagina, e scorre da solo mentre si suona. Le pagine A4 le
+| fa resources/js/tab-pages.js come nell'anteprima; zoom, scorrimento e comandi resources/js/music-stand.js.
+| In alto a destra ✕ (torna all'anteprima); in basso: più lento, velocità (1–5), più veloce, torna all'inizio,
+| avvia / pausa con il conto alla rovescia, zoom meno, zoom (10–100%), zoom più. Mentre scorre i comandi si
+| nascondono e ricompaiono muovendo il mouse.
 */
 const standButton = 'rounded-full p-2 text-gray-200 hover:bg-gray-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 
-function musicStand() {
-    return html`
-    <dialog id="music-stand" aria-label="Modalità leggio" tabindex="-1"
-            class="m-0 h-full max-h-none w-full max-w-none overflow-y-auto overscroll-contain bg-gray-900 p-0 outline-none backdrop:bg-gray-900">
-        <div class="px-4 py-6">
-            <div data-stand-view></div>
+export function standPage(song, title) {
+    return html`<!DOCTYPE html>
+<html lang="it" class="dark scheme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${title}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
+    ${vite('resources/css/app.css')}
+</head>
+<body class="min-h-screen bg-gray-900" data-stand data-back="/songs/${song.id}">
+    <main class="px-4 py-6" aria-label="Modalità leggio">
+        <div data-stand-view>
+            <div class="tab-paper" data-paginate>
+                <div class="tab-paper-pages" aria-hidden="true"></div>
+                <div class="tab-sheet">${raw(toHtml(song.tab))}</div>
+            </div>
         </div>
-        <div data-stand-controls class="fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-gray-800/90 px-3 py-2 shadow-lg ring-1 ring-white/10 transition-opacity duration-300">
-            <button type="button" data-stand-slower title="Più lento (−)" aria-label="Più lento" class="${standButton}">
-                ${icon('minus')}
-            </button>
-            <span data-stand-speed class="w-24 text-center text-sm text-gray-100 tabular-nums">Velocità 2</span>
-            <button type="button" data-stand-faster title="Più veloce (+)" aria-label="Più veloce" class="${standButton}">
-                ${icon('plus')}
-            </button>
-            <button type="button" data-stand-start title="Torna all'inizio (Home)" aria-label="Torna all'inizio" class="${standButton} ml-2">
-                ${icon('skip-back')}
-            </button>
-            <button type="button" data-stand-play title="Avvia (spazio)" aria-label="Avvia" class="${standButton}">
-                <span data-stand-icon="play">${icon('play')}</span>
-                <span data-stand-icon="pause" hidden>${icon('pause')}</span>
-            </button>
-            <button type="button" data-stand-close title="Esci (Esc)" aria-label="Esci dalla modalità leggio" class="${standButton}">
-                ${icon('x-mark')}
-            </button>
-        </div>
-    </dialog>`;
+    </main>
+
+    <a href="/songs/${song.id}" data-stand-close title="Esci (Esc)" aria-label="Esci dalla modalità leggio"
+       class="fixed top-4 right-6 rounded-full bg-gray-800/90 p-2 text-gray-200 shadow-lg ring-1 ring-white/10 transition-opacity duration-300 hover:bg-gray-700 hover:text-white">
+        ${icon('x-mark')}
+    </a>
+
+    <div data-stand-controls class="fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-gray-800/90 px-3 py-2 shadow-lg ring-1 ring-white/10 transition-opacity duration-300">
+        <button type="button" data-stand-slower title="Più lento (−)" aria-label="Più lento" class="${standButton}">
+            ${icon('minus')}
+        </button>
+        <span data-stand-speed class="w-24 text-center text-sm text-gray-100 tabular-nums">Velocità 1</span>
+        <button type="button" data-stand-faster title="Più veloce (+)" aria-label="Più veloce" class="${standButton}">
+            ${icon('plus')}
+        </button>
+        <button type="button" data-stand-start title="Torna all'inizio (Home)" aria-label="Torna all'inizio" class="${standButton} ml-2">
+            ${icon('skip-back')}
+        </button>
+        <button type="button" data-stand-play title="Avvia (spazio)" aria-label="Avvia" class="${standButton}">
+            <span data-stand-icon="play">${icon('play')}</span>
+            <span data-stand-icon="pause" hidden>${icon('pause')}</span>
+        </button>
+        <span data-stand-countdown hidden class="w-28 text-sm text-amber-400 tabular-nums">Parte tra 45 s</span>
+        <button type="button" data-stand-zoom-out title="Rimpicciolisci (Ctrl −)" aria-label="Rimpicciolisci" class="${standButton} ml-2">
+            ${icon('minus')}
+        </button>
+        <span data-stand-zoom class="w-24 text-center text-sm text-gray-100 tabular-nums">Zoom 100%</span>
+        <button type="button" data-stand-zoom-in title="Ingrandisci (Ctrl +)" aria-label="Ingrandisci" class="${standButton}">
+            ${icon('plus')}
+        </button>
+    </div>
+
+    ${vite('resources/js/tab-pages.js')}
+    ${vite('resources/js/music-stand.js')}
+</body>
+</html>
+`;
 }
 
 /*
