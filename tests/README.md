@@ -85,6 +85,9 @@ Cosa usano (ogni file di test ha i suoi):
 - un **archivio temporaneo**: l'archivio vero (`Documenti\Tab Manager`) non viene mai toccato, nemmeno le sue
   copie in `Backup`;
 - un server di prova su `127.0.0.1` con una porta a caso, così non disturbano `npm run dev` acceso;
+- una **cartella temporanea dell'app** tutta sua (`TEMP`, `TMP` e `TMPDIR` dentro la cartella del test): il file .pdf
+  usa lì la sua cartella `TabManager-pdf` e il suo profilo di Edge, non quelli veri, e i file di test, che `node --test`
+  fa girare insieme, non si contendono lo stesso profilo;
 - **nessuna chiamata a Internet**: GitHub è simulato.
 
 Alla fine la cartella temporanea si cancella (prima si tolgono i collegamenti, quindi `node_modules` e
@@ -103,7 +106,7 @@ lanciano con `npm test` (tutti i test) o `npm run test:ui` dalla cartella `tests
 `tests/ui/playwright.config.js`.
 
 Playwright avvia da solo un server dell'app da una copia dell'app in una cartella temporanea (come i test del
-server), su una porta libera scelta a ogni esecuzione e con un archivio temporaneo: la cartella del progetto e
+server), su una porta libera scelta a ogni esecuzione, con un archivio temporaneo e una cartella temporanea dell'app tutta sua: la cartella del progetto e
 l'archivio vero non vengono toccati. Alla fine la copia si cancella. Edge parte senza finestra. I test girano
 uno alla volta.
 Per usare un altro browser (per esempio Chrome su Linux) si indica il programma nella variabile

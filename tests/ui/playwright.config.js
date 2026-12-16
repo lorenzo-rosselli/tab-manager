@@ -38,6 +38,7 @@ if (!process.env.TAB_MANAGER_UI_APP) {
         links.push(where);
     };
     mkdirSync(path.join(appRoot, 'windows'), { recursive: true });
+    mkdirSync(path.join(appRoot, 'temp'));
     cpSync(path.join(project, 'server'), path.join(appRoot, 'server'), { recursive: true });
     copyFileSync(path.join(project, 'package.json'), path.join(appRoot, 'package.json'));
     link(path.join(project, 'node_modules'), 'node_modules');
@@ -68,6 +69,7 @@ if (!process.env.TAB_MANAGER_UI_APP) {
 }
 
 const appRoot = process.env.TAB_MANAGER_UI_APP;
+const tempFolder = path.join(appRoot, 'temp');
 const PORT = Number(process.env.TAB_MANAGER_UI_PORT);
 const browser = process.env.TAB_MANAGER_BROWSER;
 
@@ -90,6 +92,7 @@ export default defineConfig({
         url: `http://127.0.0.1:${PORT}/songs`,
         reuseExistingServer: false,
         timeout: 30_000,
-        env: { DB_DATABASE: process.env.TAB_MANAGER_UI_DATABASE },
+        // Cartella temporanea dell'app (file .pdf e profilo di Edge) dentro la copia: quella vera non si tocca.
+        env: { DB_DATABASE: process.env.TAB_MANAGER_UI_DATABASE, TEMP: tempFolder, TMP: tempFolder, TMPDIR: tempFolder },
     },
 });

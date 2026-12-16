@@ -5,7 +5,10 @@
 | Va importato PER PRIMO in ogni file di test (node --test esegue ogni file in un processo a sé). Prepara una
 | cartella temporanea, nuova per ogni file di test, con:
 | - una copia dell'app (vedi appRoot più sotto): i moduli dell'app si importano da lì con app('server/…');
-| - l'archivio dei brani (DB_DATABASE): l'archivio vero non viene mai toccato.
+| - l'archivio dei brani (DB_DATABASE): l'archivio vero non viene mai toccato;
+| - la cartella temporanea dell'app (TEMP, TMP e TMPDIR → tempDir/temp): il file .pdf usa qui la sua
+|   cartella TabManager-pdf e il suo profilo di Edge, non quelli veri, e i file di test che girano
+|   insieme non si contendono lo stesso profilo.
 | Anche la porta (PORT) è scelta a caso, così i test non disturbano un "npm run dev" acceso: il
 | file .pdf la usa per chiedere a Edge la pagina di stampa. Alla fine tutto si cancella.
 */
@@ -22,6 +25,9 @@ export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.u
 export const tempDir = mkdtempSync(path.join(tmpdir(), 'tab-manager-test-'));
 process.env.DB_DATABASE = path.join(tempDir, 'database.sqlite');
 process.env.PORT = String(20000 + Math.floor(Math.random() * 30000));
+const appTemp = path.join(tempDir, 'temp');
+mkdirSync(appTemp);
+process.env.TEMP = process.env.TMP = process.env.TMPDIR = appTemp; // os.tmpdir() dell'app (e di Edge)
 
 /*
 | Copia dell'app per i test, in tempDir/app: la cartella server (copiata) e, come collegamenti, node_modules e
