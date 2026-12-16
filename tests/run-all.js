@@ -121,8 +121,13 @@ async function windows() {
     if (!isWindows) return { status: 'skipped', note: 'solo su Windows' };
     const testsPath = path.join(testsDir, 'windows').replaceAll("'", "''");
     // Windows PowerShell 5.1, come gli script dell'app. Codice 3 = Pester 5 non installato.
+    // Pester scrive con Write-Host, cioè nel flusso "information" (6): quando l'uscita non va in una finestra
+    // del terminale, Windows PowerShell lo manderebbe su stderr impacchettato in XML (CLIXML). Qui ogni
+    // messaggio si riscrive come testo su stdout (in UTF-8, con i suoi colori); la barra di avanzamento è spenta.
     const script = [
         "$ErrorActionPreference = 'Stop'",
+        "$ProgressPreference = 'SilentlyContinue'",
+        '[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false',
         '$pester = Get-Module -ListAvailable Pester | Where-Object { $_.Version.Major -ge 5 } | Sort-Object Version -Descending | Select-Object -First 1',
         'if (-not $pester) { exit 3 }',
         'Import-Module $pester',
@@ -130,8 +135,16 @@ async function windows() {
         `$config.Run.Path = '${testsPath}'`,
         '$config.Run.PassThru = $true',
         "$config.Output.Verbosity = 'Detailed'",
-        '$result = Invoke-Pester -Configuration $config',
-        "Write-Host ('RIEPILOGO-PESTER {0} {1} {2}' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)",
+        '$result = $null',
+        'Invoke-Pester -Configuration $config 6>&1 | ForEach-Object {',
+        '    if ($_ -is [System.Management.Automation.InformationRecord]) {',
+        '        $message = $_.MessageData',
+        '        if ($message -is [System.Management.Automation.HostInformationMessage]) {',
+        '            if ($message.NoNewLine) { [Console]::Out.Write([string] $message.Message) } else { [Console]::Out.WriteLine([string] $message.Message) }',
+        '        } else { [Console]::Out.WriteLine([string] $message) }',
+        '    } else { $result = $_ }',
+        '}',
+        "[Console]::Out.WriteLine(('RIEPILOGO-PESTER {0} {1} {2}' -f $result.PassedCount, $result.FailedCount, $result.SkippedCount))",
         "if ($result.Result -ne 'Passed') { exit 1 }",
         'exit 0',
     ].join('\n');

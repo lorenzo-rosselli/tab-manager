@@ -8,9 +8,11 @@
 | (A4, margini 2 cm, senza intestazione e piè di pagina) le decidono le regole di stampa di app.css.
 |
 | - Edge si cerca negli stessi percorsi di windows\tab-manager.ps1.
-| - Usa un profilo tutto suo, in %TEMP%\TabManager-pdf\profilo: non quello della finestra dell'app,
-|   che è già aperto (Edge passerebbe la richiesta alla finestra aperta senza creare il PDF). Il profilo
-|   resta tra un PDF e l'altro, così Edge parte più in fretta.
+| - Usa un profilo tutto suo, in %TEMP%\TabManager-pdf\profilo-<porta>: non quello della finestra
+|   dell'app, che è già aperto (Edge passerebbe la richiesta alla finestra aperta senza creare il PDF).
+|   Uno per porta: due server accesi insieme (l'app sulla 8765 e "npm run dev" sulla 8000, o i test)
+|   non si contendono lo stesso profilo (Edge uscirebbe con il codice 21, "profilo già in uso"). Il
+|   profilo resta tra un PDF e l'altro, così Edge parte più in fretta.
 | - Un PDF alla volta (con lo stesso profilo due Edge insieme non partono): le richieste aspettano il
 |   loro turno. Edge ha al massimo 60 secondi (la prima volta prepara il profilo).
 | - Il file creato da Edge si legge e si cancella subito: al browser arriva solo il contenuto.
@@ -25,7 +27,7 @@ import { port } from './config.js';
 import { songFilename } from './docx.js';
 
 const workFolder = path.join(os.tmpdir(), 'TabManager-pdf');
-const profileFolder = path.join(workFolder, 'profilo');
+const profileFolder = path.join(workFolder, `profilo-${port}`);
 
 function edgePath() {
     const candidates = [
