@@ -293,7 +293,7 @@ test.describe('05 §2 Scorciatoie e barra', () => {
         expect(await sheetLines(page)).toEqual(['G|7----|', 'D|7----|']);
     });
 
-    test('05 §2 "Info pulsanti del foglio": si apre dall\'icona "i", elenca le scorciatoie e si chiude con Esc', async ({ page }) => {
+    test('05 §2 "Info pulsanti": si apre dall\'icona "i", elenca le scorciatoie e si chiude con Esc', async ({ page }) => {
         await page.goto('/songs/create');
         await page.locator('#tab-help').click();
         const dialog = page.locator('#tab-help-dialog');
