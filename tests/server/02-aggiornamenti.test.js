@@ -1,6 +1,6 @@
 /*
-| Specifiche: docs/02-installazione-e-aggiornamenti.md, "Aggiornamento automatico" (server/update-checker.js)
-| e docs/03-server-e-dati.md, §2 "Aggiornamenti" (rotte /updates/...).
+| Specifiche: docs/02-installazione-e-aggiornamenti.md, §4 "Aggiornamento automatico" (server/update-checker.js)
+| e docs/03-server-e-dati.md, §2 "Il server e le rotte" (rotte /updates/...).
 | GitHub è simulato: fetch viene sostituito durante i test, nessuna chiamata a Internet.
 | I file di stato (release-notes.json, update-request.txt, windows/version.txt) sono quelli della copia dell'app
 | dei test (vedi helpers.js): la cartella del progetto non viene toccata. La copia è come un'installazione;
@@ -67,8 +67,8 @@ beforeEach(() => {
     github('ok');
 });
 
-describe('02 Aggiornamento automatico: l\'elenco delle Release', () => {
-    test('02 una sola chiamata a /repos/<repository>/releases?per_page=100 con User-Agent, Accept e un limite di tempo', async () => {
+describe('02 §4 Aggiornamento automatico: l\'elenco delle Release', () => {
+    test('02 §4 una sola chiamata a /repos/<repository>/releases?per_page=100 con User-Agent, Accept e un limite di tempo', async () => {
         await check();
         assert.equal(calls.length, 1);
         assert.equal(calls[0].url, `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`);
@@ -79,20 +79,20 @@ describe('02 Aggiornamento automatico: l\'elenco delle Release', () => {
         assert.ok(calls[0].options.signal instanceof AbortSignal, 'limite di tempo (AbortSignal.timeout)');
     });
 
-    test('02 solo Release pubblicate (né bozze né pre-release) con tag di numeri e punti, dalla più recente per data', async () => {
+    test('02 §4 solo Release pubblicate (né bozze né pre-release) con tag di numeri e punti, dalla più recente per data', async () => {
         await check();
         const saved = readReleases();
         assert.deepEqual(saved.releases.map((item) => item.tag), ['v1.0.9', 'v1.1.0', 'v1.0.5']);
         assert.ok(Math.abs(saved.fetched_at - now()) <= 2, 'fetched_at in secondi (Unix)');
     });
 
-    test('02 l\'ultima versione è la prima dell\'elenco per data, non la più alta', async () => {
+    test('02 §4 l\'ultima versione è la prima dell\'elenco per data, non la più alta', async () => {
         const result = await check();
         assert.equal(result.latest, '1.0.9');
         assert.equal(result.tag, 'v1.0.9');
     });
 
-    test('02 c\'è un aggiornamento se l\'ultima versione è diversa da version.txt, anche senza version.txt', async () => {
+    test('02 §4 c\'è un aggiornamento se l\'ultima versione è diversa da version.txt, anche senza version.txt', async () => {
         assert.equal((await check()).available, true, 'senza version.txt');
         writeFileSync(versionPath, 'v1.0.9');
         const same = await check();
@@ -102,13 +102,13 @@ describe('02 Aggiornamento automatico: l\'elenco delle Release', () => {
         assert.equal((await check()).available, true);
     });
 
-    test('02 check() dice se è il computer di sviluppo (cartella con .git)', async () => {
+    test('02 §4 check() dice se è il computer di sviluppo (cartella con .git)', async () => {
         assert.equal((await check()).development, false);
         developmentMachine(true);
         assert.equal((await check()).development, true);
     });
 
-    test('02 check() riscarica sempre l\'elenco; se GitHub non risponde dà errore', async () => {
+    test('02 §4 check() riscarica sempre l\'elenco; se GitHub non risponde dà errore', async () => {
         writeReleases(cached());
         await check();
         assert.equal(calls.length, 1, 'anche con un elenco appena salvato');
@@ -119,8 +119,8 @@ describe('02 Aggiornamento automatico: l\'elenco delle Release', () => {
     });
 });
 
-describe('02 Pulsante "Aggiornamento disponibile": controllo in background', () => {
-    test('02 status() legge solo il file (nessuna chiamata a GitHub): pulsante se l\'ultima versione è diversa da quella installata', () => {
+describe('02 §4 Pulsante "Aggiornamento disponibile": controllo in background', () => {
+    test('02 §4 status() legge solo il file (nessuna chiamata a GitHub): pulsante se l\'ultima versione è diversa da quella installata', () => {
         writeReleases(cached());
         assert.equal(status().show, true, 'senza version.txt');
         writeFileSync(versionPath, 'v1.0.5');
@@ -132,7 +132,7 @@ describe('02 Pulsante "Aggiornamento disponibile": controllo in background', () 
         assert.equal(calls.length, 0);
     });
 
-    test('02 sul computer di sviluppo (cartella con .git) il pulsante c\'è sempre', () => {
+    test('02 §4 sul computer di sviluppo (cartella con .git) il pulsante c\'è sempre', () => {
         writeReleases(cached());
         writeFileSync(versionPath, 'v1.0.5');
         developmentMachine(true);
@@ -148,7 +148,7 @@ describe('02 Pulsante "Aggiornamento disponibile": controllo in background', () 
         assert.ok(result.refreshIn > 0 && result.refreshIn <= 120);
     });
 
-    test('02 elenco scaduto o assente: background() lo riscarica e risponde con show, version e refreshIn', async () => {
+    test('02 §4 elenco scaduto o assente: background() lo riscarica e risponde con show, version e refreshIn', async () => {
         const result = await background();
         assert.equal(calls.length, 1);
         assert.equal(result.version, '1.0.9');
@@ -190,7 +190,7 @@ describe('02 Pulsante "Aggiornamento disponibile": controllo in background', () 
         assert.equal(calls.length, 1, 'un segno vecchio non blocca più');
     });
 
-    test('02 durante la ricerca il file ha checking_at', async () => {
+    test('02 §4 durante la ricerca il file ha checking_at', async () => {
         let during = null;
         globalThis.fetch = (url, options) => {
             if (!String(url).startsWith('https://api.github.com/')) return realFetch(url, options);
@@ -202,7 +202,7 @@ describe('02 Pulsante "Aggiornamento disponibile": controllo in background', () 
         assert.equal(readReleases().checking_at, undefined);
     });
 
-    test('02 in background il limite di tempo verso GitHub è di 3 secondi', { timeout: 10_000 }, async () => {
+    test('02 §4 in background il limite di tempo verso GitHub è di 3 secondi', { timeout: 10_000 }, async () => {
         github('hang');
         // Nell'app il server acceso tiene sveglio Node; qui lo fa questo timer, finché si aspetta.
         const awake = setInterval(() => {}, 1000);
@@ -215,8 +215,8 @@ describe('02 Pulsante "Aggiornamento disponibile": controllo in background', () 
     });
 });
 
-describe('02 Richiesta di installazione', () => {
-    test('02 requestInstall() scrive il tag in update-request.txt; un tag che non è fatto di numeri e punti è rifiutato', () => {
+describe('02 §4 Richiesta di installazione', () => {
+    test('02 §4 requestInstall() scrive il tag in update-request.txt; un tag che non è fatto di numeri e punti è rifiutato', () => {
         requestInstall('v1.2.3');
         assert.equal(readFileSync(requestFile, 'utf8'), 'v1.2.3');
         rmSync(requestFile);

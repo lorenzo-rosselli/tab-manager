@@ -21,67 +21,35 @@
 
 $ErrorActionPreference = 'Stop'
 
-# Disattiva la "Modifica rapida" di questa finestra del terminale. Con la modifica rapida accesa, un
-# clic nella finestra inizia una selezione di testo e Windows mette in pausa lo script finché non si
-# preme un tasto: sembra bloccato. Vale solo per questa finestra; se non riesce, si va avanti lo stesso.
-try {
-    Add-Type -Namespace TabManager -Name ConsoleMode -MemberDefinition @'
-[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int nStdHandle);
-[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr hConsole, out uint mode);
-[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr hConsole, uint mode);
-'@
-    $consoleInput = [TabManager.ConsoleMode]::GetStdHandle(-10)   # STD_INPUT_HANDLE
-    $consoleMode = [uint32] 0
-    if ([TabManager.ConsoleMode]::GetConsoleMode($consoleInput, [ref] $consoleMode)) {
-        # toglie ENABLE_QUICK_EDIT_MODE (0x40); ENABLE_EXTENDED_FLAGS (0x80) serve perché la modifica valga
-        [void] [TabManager.ConsoleMode]::SetConsoleMode($consoleInput, ($consoleMode -band -bnot 0x40) -bor 0x80)
-    }
-} catch {
-}
+# Costanti e funzioni comuni agli script ($AppRoot, Write-Step, Disable-QuickEdit...): vedi common.ps1.
+. (Join-Path $PSScriptRoot 'common.ps1')
 
-$root = Split-Path -Parent $PSScriptRoot   # cartella dell'app
-$appDataDir = Join-Path $env:LOCALAPPDATA 'TabManager'   # solo il profilo di Edge
-$edgeProfile = Join-Path $appDataDir 'Edge'
-$port = 8765
+# Un clic nella finestra del terminale non deve mettere in pausa lo script (vedi common.ps1).
+Disable-QuickEdit
+
+$root = $AppRoot   # cartella dell'app
 Set-Location $root
 
-function Write-Step([string] $text) {
-    Write-Host ''
-    Write-Host "==> $text" -ForegroundColor Cyan
-}
-
-# Valore di una variabile nel file .env (null se manca, è commentata o non c'è il .env).
-function Get-EnvValue([string] $name) {
-    if (-not (Test-Path '.env')) {
-        return $null
+# Percorso dell'archivio dei brani che l'app usa (node server\cli.js database-path: DB_DATABASE del .env
+# o il predefinito dell'app). Senza Node.js, quello in cui l'installazione mette l'archivio.
+function Get-DatabasePath([string] $node) {
+    if ($node) {
+        $path = Invoke-NodeCli $node @('database-path') | Select-Object -Last 1
+        if ($LASTEXITCODE -eq 0 -and $path) {
+            return [System.IO.Path]::GetFullPath($path)
+        }
     }
-    $line = Get-Content '.env' | Where-Object { $_ -match "^\s*$name\s*=" } | Select-Object -First 1
-    if (-not $line) {
-        return $null
-    }
-    return ($line -replace "^\s*$name\s*=\s*", '').Trim().Trim('"', "'")
+    return Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Tab Manager\database.sqlite'
 }
 
 # Copia di sicurezza dell'archivio dei brani prima di disinstallare (node server\cli.js backup).
 # Vero se la copia è riuscita. Non ferma mai la disinstallazione, che comunque non tocca l'archivio.
-function Invoke-Backup([string] $database) {
-    if (-not (Test-Path $database) -or -not (Test-Path (Join-Path $root 'node_modules'))) {
-        return $false
-    }
-    $node = Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+function Invoke-Backup([string] $node) {
     if (-not $node) {
-        $node = Join-Path $env:ProgramFiles 'nodejs\node.exe'
-    }
-    if (-not (Test-Path $node)) {
         return $false
     }
-    $ErrorActionPreference = 'Continue'   # un messaggio di errore di Node non deve fermare lo script
-    try {
-        $null | & $node --disable-warning=ExperimentalWarning server\cli.js backup '--label=prima della disinstallazione' 2>&1 | Out-Host
-        return $LASTEXITCODE -eq 0
-    } catch {
-        return $false
-    }
+    Invoke-NodeCli $node @('backup', '--label=prima della disinstallazione') | Out-Host
+    return $LASTEXITCODE -eq 0
 }
 
 # Cancella un file o una cartella; riprova per qualche secondo se è ancora in uso
@@ -110,24 +78,19 @@ try {
 
     # 1. Chiude l'app: le finestre di Edge con il profilo di Tab Manager e il server (Node.js).
     Write-Step "Chiudo Tab Manager, se è aperto..."
-    $processes = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-        ($_.Name -eq 'msedge.exe' -and $_.CommandLine -like "*$edgeProfile*") -or
-        ($_.Name -eq 'node.exe' -and $_.CommandLine -like '*server\server.js*' -and $_.CommandLine -like "*--port $port*")
-    }
+    $processes = @(Get-AppEdgeProcess) + @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like '*server\server.js*' -and $_.CommandLine -like "*--port $AppPort*" })
     foreach ($process in $processes) {
         Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
     }
 
-    # Archivio dei brani (dal .env, come in setup.ps1): non si tocca, ma prima se ne fa una copia.
+    # Archivio dei brani (quello che l'app usa): non si tocca, ma prima se ne fa una copia.
     $backupFailed = $false
-    $database = Get-EnvValue 'DB_DATABASE'
-    if (-not $database) {
-        $database = Join-Path $root 'database\database.sqlite'   # predefinito dell'app senza .env
-    }
-    $database = [System.IO.Path]::GetFullPath($database)
+    $node = Get-Node
+    $database = Get-DatabasePath $node
     if (Test-Path $database) {
         Write-Step "Copia di sicurezza dell'archivio dei brani..."
-        if (-not (Invoke-Backup $database)) {
+        if (-not (Invoke-Backup $node)) {
             $backupFailed = $true
             Write-Host 'Non sono riuscito a fare la copia di sicurezza. L''archivio dei brani non viene comunque toccato.' -ForegroundColor Yellow
         }
@@ -146,10 +109,10 @@ try {
     }
 
     # 3. Profilo di Edge della finestra dell'app.
-    if (Test-Path $edgeProfile) {
+    if (Test-Path $EdgeProfile) {
         Write-Step "Cancello il profilo di Edge dell'app..."
-        Remove-Path $edgeProfile
-        Write-Host "Cancellato: $edgeProfile"
+        Remove-Path $EdgeProfile
+        Write-Host "Cancellato: $EdgeProfile"
     }
 
     # Cartella in cui Edge, senza finestra, crea i file .pdf (server\pdf.js): il suo profilo.
@@ -161,7 +124,7 @@ try {
     }
 
     # Copia di riserva lasciata dall'aggiornamento automatico (update.ps1).
-    $previous = Join-Path $appDataDir 'versione-precedente'
+    $previous = Join-Path $AppDataDir 'versione-precedente'
     if (Test-Path $previous) {
         Write-Step "Cancello la copia della versione precedente dell'app..."
         Remove-Path $previous
@@ -169,7 +132,7 @@ try {
     }
 
     # Registro dell'ultimo aggiornamento automatico (update.ps1).
-    $updateLog = Join-Path $appDataDir 'aggiornamento.log'
+    $updateLog = Join-Path $AppDataDir 'aggiornamento.log'
     if (Test-Path $updateLog) {
         Remove-Item -LiteralPath $updateLog -Force -ErrorAction SilentlyContinue
     }
@@ -178,8 +141,8 @@ try {
     $insideApp = $database.StartsWith($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
 
     # La cartella dell'app in AppData, se è rimasta vuota.
-    if ((Test-Path $appDataDir) -and -not (Get-ChildItem -LiteralPath $appDataDir -Force)) {
-        Remove-Item -LiteralPath $appDataDir -Force
+    if ((Test-Path $AppDataDir) -and -not (Get-ChildItem -LiteralPath $AppDataDir -Force)) {
+        Remove-Item -LiteralPath $AppDataDir -Force
     }
 
     # Riepilogo finale in una finestra di messaggio: la finestra del terminale si chiude da sola

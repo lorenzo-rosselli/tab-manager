@@ -1,5 +1,5 @@
 /*
-| Specifiche: docs/06-export-e-backup.md, §2 "Ripristino dall'app" (server/restore.js).
+| Specifiche: docs/06-export-e-backup.md, §2 "Archivio dei brani e copie di sicurezza", ripristino dall'app (server/restore.js).
 */
 
 import { app, tempDir, songData } from './helpers.js';

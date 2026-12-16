@@ -13,8 +13,9 @@
 |     node_modules, public\build, storage, il collegamento e version.txt.
 |     L'archivio dei brani è in Documenti, fuori dalla cartella dell'app: non viene mai toccato;
 |  4. esegue setup.ps1 della nuova versione (librerie, interfaccia, copia di sicurezza
-|     dell'archivio e migrazioni), scrive la nuova versione in version.txt e le note della Release in
-|     storage\app\private\update-notes.json (l'app le mostra una volta in una finestra) e apre l'app.
+|     dell'archivio e migrazioni), scrive la nuova versione in version.txt, fa salvare le note della
+|     Release in storage\app\private\update-notes.json (node server\cli.js save-update-notes; l'app le
+|     mostra una volta in una finestra) e apre l'app.
 | Gira senza finestra del terminale (tab-manager.ps1 lo avvia con conhost.exe --headless, come il
 | collegamento avvia l'app): si vede solo la finestrella "Aggiornamento di Tab Manager in corso"
 | (splash.ps1) con il passaggio in corso. Tutti i messaggi, anche quelli di setup.ps1, finiscono in
@@ -32,16 +33,24 @@ $ErrorActionPreference = 'Stop'
 
 $ProgressPreference = 'SilentlyContinue'   # la barra di Invoke-WebRequest rallenterebbe molto il download
 
+# Costanti e funzioni comuni agli script ($AppRoot, $AppDataDir, $StartLockName, Invoke-Mirror,
+# Invoke-NodeCli, Write-Step...): vedi common.ps1.
+. (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'splash.ps1')   # Start-Splash, Set-Splash, Stop-Splash
+
+# Il tag finisce nell'indirizzo dello ZIP e in version.txt: solo numeri e punti (es. "v1.1.0").
+if (-not (Test-ReleaseTag $Tag)) {
+    exit 1
+}
+
 $repo = 'lorenzo-rosselli/tab-manager'
-$root = Split-Path -Parent $PSScriptRoot   # cartella dell'app
+$root = $AppRoot                                         # cartella dell'app
 $versionFile = Join-Path $PSScriptRoot 'version.txt'
 $work = Join-Path $env:TEMP 'TabManager-update'
-$previous = Join-Path $env:LOCALAPPDATA 'TabManager\versione-precedente'
-$log = Join-Path $env:LOCALAPPDATA 'TabManager\aggiornamento.log'
+$previous = Join-Path $AppDataDir 'versione-precedente'
+$log = Join-Path $AppDataDir 'aggiornamento.log'
 $splash = $null
 $version = $Tag.TrimStart('v')
-
-. (Join-Path $PSScriptRoot 'splash.ps1')   # Start-Splash, Set-Splash, Stop-Splash
 
 # Messaggio della finestrella: sempre "Aggiornamento in corso", sotto la versione e il passaggio.
 function Show-Progress([string] $step) {
@@ -56,35 +65,6 @@ try {
 } catch {
 }
 
-function Write-Step([string] $text) {
-    Write-Host ''
-    Write-Host "==> $text" -ForegroundColor Cyan
-}
-
-# Copia "a specchio" da $from a $to (i file che in $from non ci sono vengono tolti da $to).
-# Le cartelle da escludere si passano sia con il percorso di origine sia con quello di arrivo,
-# così robocopy non le copia e non le cancella.
-# Un file appena scritto può restare bloccato per qualche secondo (antivirus, OneDrive, indicizzazione
-# di Windows): robocopy riprova fino a 10 volte, aspettando 3 secondi. Non elenca i file copiati
-# (/NFL /NDL), ma scrive sempre quelli che non riesce a copiare, con il motivo: passano da Out-Host,
-# così finiscono nel registro dell'aggiornamento.
-function Invoke-Mirror([string] $from, [string] $to, [string[]] $skipDirs, [string[]] $skipFiles) {
-    $options = @('/MIR', '/R:10', '/W:3', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
-    if ($skipDirs) {
-        $options += '/XD'
-        foreach ($dir in $skipDirs) {
-            $options += @("$from\$dir", "$to\$dir")
-        }
-    }
-    if ($skipFiles) {
-        $options += @('/XF') + $skipFiles
-    }
-    & robocopy.exe $from $to @options | Out-Host
-    if ($LASTEXITCODE -ge 8) {   # da 0 a 7 vuol dire riuscito
-        throw "Copia dei file non riuscita (robocopy, codice $LASTEXITCODE): alcuni file erano bloccati o non scrivibili."
-    }
-}
-
 # Apre l'app come il collegamento.
 function Start-App {
     $script = Join-Path $root 'windows\tab-manager.ps1'
@@ -94,7 +74,7 @@ function Start-App {
 
 # Lucchetto di avvio (lo stesso di tab-manager.ps1): mentre l'aggiornamento è in corso, cliccare il
 # collegamento non fa niente. tab-manager.ps1 lo libera subito dopo aver aperto questa finestra.
-$lock = New-Object System.Threading.Mutex($false, 'Local\TabManager-Avvio')
+$lock = New-Object System.Threading.Mutex($false, $StartLockName)
 try {
     $locked = $lock.WaitOne(15000)
 } catch [System.Threading.AbandonedMutexException] {
@@ -172,22 +152,13 @@ try {
     [System.IO.File]::WriteAllText($versionFile, $Tag)
 
     # 5. Note della Release (il testo scritto su GitHub), che l'app mostra una volta nella finestra
-    #    "Tab-Manager aggiornato alla versione ...!" (server\update-notes.js). Se non si riesce
-    #    a leggerle, la finestra compare lo stesso, con il solo titolo; se non si riesce a scrivere
-    #    il file, l'aggiornamento resta valido e la finestra non compare.
-    try {
-        $notes = ''
-        try {
-            $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/$Tag" `
-                -Headers @{ 'User-Agent' = 'TabManager' } -TimeoutSec 10 -UseBasicParsing
-            $notes = [string] $release.body
-        } catch {
-        }
-        $notesDir = Join-Path $root 'storage\app\private'
-        New-Item -ItemType Directory -Force -Path $notesDir | Out-Null
-        $json = @{ version = $Tag; notes = $notes } | ConvertTo-Json
-        [System.IO.File]::WriteAllText((Join-Path $notesDir 'update-notes.json'), $json, (New-Object System.Text.UTF8Encoding $false))
-    } catch {
+    #    "Tab-Manager aggiornato alla versione ...!": le scarica e le salva server\cli.js
+    #    (save-update-notes, vedi server\update-checker.js). Se non si riesce a leggerle, la finestra
+    #    compare lo stesso, con il solo titolo; se il comando non riesce, l'aggiornamento resta valido
+    #    e la finestra non compare.
+    $node = Get-Node
+    if ($node) {
+        Invoke-NodeCli $node @('save-update-notes', "--tag=$Tag") | Out-Host
     }
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 
