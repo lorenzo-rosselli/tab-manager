@@ -101,3 +101,10 @@ pubblicare: pubblicala e fai la prova subito; se qualcosa non va, la correggi co
 - [ ] "Scarica .pdf" e "Scarica .docx" di un brano con colori, evidenziatori e un'interruzione di pagina: i file
       si aprono e assomigliano al foglio.
 - [ ] "Stampa": si apre la finestra di stampa del browser, senza intestazione e piè di pagina.
+
+## 11. Modalità leggio (sulla cartella del progetto o sull'installazione)
+
+- [ ] Nell'anteprima di un brano lungo, l'icona del leggio: il foglio riempie la finestra, se ne vede mezza pagina.
+- [ ] Avvia con la barra spaziatrice e lascia scorrere qualche minuto senza toccare niente: lo scorrimento è
+      fluido e lo schermo non si spegne né si blocca (anche con un tempo di spegnimento dello schermo breve).
+- [ ] Le tre velocità (− e +) sono adatte a suonare; i comandi spariscono mentre scorre e tornano muovendo il mouse.

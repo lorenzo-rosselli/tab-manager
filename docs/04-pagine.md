@@ -22,7 +22,7 @@
 - La scelta sta nel cookie `theme` (`light` / `dark`, un anno), scritto da `resources/js/app.js`; il layout legge il cookie e scrive già la classe giusta (senza cookie: scuro).
 - **Copia per la finestrella** (un programma di Windows che non vede i cookie di Edge): `syncTheme()` (`server/app-theme.js`) ricopia il valore valido del cookie in `storage/app/private/theme.txt`, solo se è cambiato, a ogni pagina e subito dopo ogni clic sull'interruttore (`GET /theme/sync`, 204). La cartella `storage` resta durante gli aggiornamenti.
 - Pannelli: classe **`panel`** con le variabili `--color-panel`, `--color-panel-line`, `--color-panel-text` (ridefinite sotto `.dark`) e `--color-panel-hover` (`hover:bg-panel-hover`, etichette dei tasti, icone della guida, fondo delle barre di avanzamento), `border-panel-line` / `divide-panel-line` per le linee. Per cambiare tutti i pannelli basta cambiare queste variabili in `app.css`.
-- Il layout carica `vite(['resources/css/app.css', 'resources/js/app.js'])`; il form in più `vite('resources/js/tab-editor.js')`, l'anteprima `vite('resources/js/tab-pages.js')`, la Libreria `vite('resources/js/library.js')`. Nessun font da scaricare: font di sistema.
+- Il layout carica `vite(['resources/css/app.css', 'resources/js/app.js'])`; il form in più `vite('resources/js/tab-editor.js')`, l'anteprima `vite('resources/js/tab-pages.js')` e `vite('resources/js/music-stand.js')`, la Libreria `vite('resources/js/library.js')`. Nessun font da scaricare: font di sistema.
 
 ### Intestazione e menu Opzioni
 
@@ -99,11 +99,30 @@
 
 **Cosa fa**
 - Titolo, artista, riga "Strumento: … – Il mio gruppo: …" (il gruppo solo se c'è) e, sulla stessa riga del titolo, le icone **Torna all'elenco**, **Modifica**, **Scarica / esporta**, **Stampa**, **Elimina**.
-- Sotto, il **foglio** sulle stesse pagine A4 del form, pulite (senza bordo tratteggiato né scritta dell'interruzione).
-- **Esc** torna all'elenco; se è aperta una modale o un menu, Esc chiude solo quello.
+- Sotto, il **foglio** sulle stesse pagine A4 del form, pulite (senza bordo tratteggiato né scritta dell'interruzione). Nell'angolo in alto a destra del foglio, sotto le altre icone, l'icona **Modalità leggio**, grande il doppio delle altre (vedi sotto).
+- **Esc** torna all'elenco; se è aperta una modale, un menu o il leggio, Esc chiude solo quello.
 
 **Come è fatta**
 - Il foglio è l'HTML di `toHtml()` in un elemento con `data-paginate`, impaginato da `resources/js/tab-pages.js`. L'indirizzo di Esc è in `data-escape-to`; il tasto lo gestisce `resources/js/app.js`.
+
+### Modalità leggio (`songs.js`, `musicStand`; `resources/js/music-stand.js`)
+
+**Cosa fa**
+- Serve a leggere il brano mentre si suona. L'icona del leggio apre il foglio intero (righe automatiche comprese) nella **finestra dell'app** (non a schermo intero), su sfondo scuro, ingrandito in modo che nella finestra se ne veda **mezza pagina**, senza superare la larghezza della finestra. Si parte sempre dall'inizio del foglio, fermi.
+- In basso i comandi: **Più lento** (−), la velocità ("Velocità 2"), **Più veloce** (+), **Torna all'inizio**, **Avvia / Pausa** e **Esci** (✕).
+- **Avvia / Pausa** come in un lettore multimediale, anche con la **barra spaziatrice**: il foglio scorre da solo; a fine foglio si ferma e premendo di nuovo riparte dall'inizio.
+- **Tre velocità**, in righe del foglio al minuto (righe senza formattazione propria, Lucida Console 12 pt), così non dipendono dallo schermo: **1 = 15**, **2 = 30**, **3 = 45**. Si cambiano con i pulsanti o con i tasti − e + (anche mentre scorre); a ogni apertura si riparte dalla 2.
+- **Torna all'inizio** (anche con il tasto **Home**) riporta subito all'inizio del foglio, come "brano precedente" in un lettore: se stava scorrendo continua a scorrere, se era in pausa resta in pausa.
+- Frecce, Pagina su / giù e rotella scorrono a mano, anche mentre va: lo scorrimento riparte da lì.
+- Mentre scorre, comandi e puntatore spariscono dopo 2,5 secondi senza muovere il mouse e ricompaiono muovendolo; da fermi restano visibili.
+- Finché il leggio è aperto lo schermo non si spegne (dove il browser lo permette).
+- **Esc** o **Esci** chiudono il leggio e lasciano l'anteprima com'era (un altro Esc torna all'elenco).
+
+**Come è fatta**
+- `<dialog id="music-stand">` modale (`showModal()`, Esc lo chiude), grande quanto la finestra e con lo scorrimento al suo interno; icona `music-stand` nell'angolo del riquadro del foglio (`#music-stand-open`), 40 px (`[&_svg]:size-10`).
+- `resources/js/music-stand.js`: all'apertura copia il foglio già diviso in pagine (`[data-paginate]`) e lo ingrandisce con la proprietà CSS `zoom` = il minore tra 2 × altezza della finestra / altezza della pagina e (larghezza della finestra − 32 px) / larghezza della pagina; lo ricalcola quando cambia la finestra, tenendo il punto. `SPEEDS = [15, 30, 45]`; i pixel al secondo vengono dall'altezza di una riga misurata nel foglio ingrandito. Lo scorrimento usa `requestAnimationFrame` con il tempo trascorso tra un fotogramma e l'altro; se `scrollTop` è cambiato da fuori (scorrimento a mano) riparte da lì.
+- Tasti ascoltati sul documento mentre il leggio è aperto (Ctrl, Alt e Cmd esclusi, così Ctrl + / Ctrl − restano lo zoom del browser); la barra spaziatrice è bloccata anche al rilascio, perché non "clicchi" il pulsante con il focus; cliccando i comandi il focus resta sul leggio (`mousedown` senza effetto).
+- Comandi nascosti con le classi `opacity-0` (comandi) e `cursor-none` (leggio). Schermo acceso con la Screen Wake Lock API (`navigator.wakeLock`), richiesta di nuovo quando la finestra torna visibile e rilasciata alla chiusura.
 
 ### Conferma di eliminazione (`songs.js`, `deleteButton`)
 
@@ -184,8 +203,8 @@
 - Icone sottili e uniformi, uguali su ogni computer. Il logo dell'app è un quadrato arancione con gli angoli arrotondati, quattro corde scure e i numeri 3, 5, 7 sulle corde come in una tablatura; è anche l'icona della finestra, del collegamento e della barra delle applicazioni. Le icone dei file sono un foglio bianco con l'angolo piegato e la scritta ".PDF" in rosso o ".DOCX" in blu.
 
 **Come è fatta**
-- SVG scritti nell'HTML con `icon('nome')` (letti dal disco una volta sola; il commento in cima a ogni file, con fonte e licenza, non finisce nelle pagine), senza pacchetti: `logo`, `plus`, `pencil`, `download`, `trash`, `save`, `x-mark`, `arrow-left`, `magnifying-glass`, `chevron-up`, `chevron-down`, `align-left`, `align-center`, `align-right`, `page-break`, `tab-staff`, `column-select`, `archive-box`, `archive-box-arrow-up`, `highlighter`, `sun`, `moon`, `cog` ("cog-6-tooth" delle Heroicons), `arrow-path`, `information-circle`, `printer`, `file-pdf`, `file-docx`.
-- Fonti: Heroicons v2 outline (MIT); `save` e `highlighter` da Lucide (ISC), con lo spessore portato a 1.5; `archive-box-arrow-up` è `archive-box-arrow-down` delle Heroicons con la freccia verso l'alto; allineamento, `page-break`, `tab-staff` e `column-select` disegnate sul modello delle Heroicons; `file-pdf` e `file-docx` (viewBox 32 × 32, bordo `gray-400`, rosso `#DC2626`, blu `#2563EB`) disegnate per Tab Manager, con la scritta tracciata come linee.
+- SVG scritti nell'HTML con `icon('nome')` (letti dal disco una volta sola; il commento in cima a ogni file, con fonte e licenza, non finisce nelle pagine), senza pacchetti: `logo`, `plus`, `pencil`, `download`, `trash`, `save`, `x-mark`, `arrow-left`, `magnifying-glass`, `chevron-up`, `chevron-down`, `align-left`, `align-center`, `align-right`, `page-break`, `tab-staff`, `column-select`, `archive-box`, `archive-box-arrow-up`, `highlighter`, `sun`, `moon`, `cog` ("cog-6-tooth" delle Heroicons), `arrow-path`, `information-circle`, `printer`, `file-pdf`, `file-docx`, `music-stand`, `play`, `pause`, `minus`, `skip-back`.
+- Fonti: Heroicons v2 outline (MIT, anche `play`, `pause`, `minus`); `save` e `highlighter` da Lucide (ISC), con lo spessore portato a 1.5; `archive-box-arrow-up` è `archive-box-arrow-down` delle Heroicons con la freccia verso l'alto; allineamento, `page-break`, `tab-staff`, `column-select`, `music-stand` (il leggio: piano inclinato con due righe di musica, asta e treppiede) e `skip-back` (barra e triangolo verso sinistra, "torna all'inizio") disegnate sul modello delle Heroicons; `file-pdf` e `file-docx` (viewBox 32 × 32, bordo `gray-400`, rosso `#DC2626`, blu `#2563EB`) disegnate per Tab Manager, con la scritta tracciata come linee.
 - Logo: arancione `#F59E0B`, corde `#1F2937`, cifre tracciate (non testo); stessa immagine in `server/icons/logo.svg` (intestazione, 64 px, `size-16`), `public/favicon.svg`, `public/favicon.ico` e `windows/tab-manager.ico` (16–256 px).
 
 ### CSS (`resources/css/app.css`)

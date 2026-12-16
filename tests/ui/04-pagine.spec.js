@@ -4,7 +4,7 @@
 */
 
 import { test, expect } from '@playwright/test';
-import { createSong, uniqueTitle } from './helpers.js';
+import { createSong, doc, headerLine, p, uniqueTitle } from './helpers.js';
 
 test.describe('04 §1 Aspetto generale', () => {
     test('04 §1 senza cookie il tema è scuro (classe dark e scheme-dark su <html>)', async ({ page }) => {
@@ -210,6 +210,200 @@ test.describe('04 §2 Anteprima', () => {
         await page.goto(`/songs/${id}`);
         await expect(page.locator('.tab-page')).toHaveCount(1);
         await expect(page.locator('.tab-sheet')).toContainText('G|-----5-----|');
+    });
+});
+
+test.describe('04 §2 Modalità leggio', () => {
+    // Brano lungo: titolo automatico e 200 righe uguali, senza formattazione propria.
+    const longSong = (request) => createSong(request, {
+        title: 'Leggio',
+        tab: doc(headerLine('Queen - Leggio'), ...Array.from({ length: 200 }, (_, n) => p(`G|---${n}---|`))),
+    });
+    const stand = (page) => page.locator('#music-stand');
+    const scrollTop = (page) => stand(page).evaluate((element) => element.scrollTop);
+    // Altezza di 10 righe del foglio nel leggio (già ingrandite), in pixel della finestra.
+    const tenLines = (page) => stand(page).evaluate((element) => {
+        const lines = [...element.querySelectorAll('.tab-sheet p')].filter((line) => line.textContent.startsWith('G|'));
+        return lines[10].getBoundingClientRect().top - lines[0].getBoundingClientRect().top;
+    });
+
+    test('04 §2 l\'icona "Modalità leggio" è sotto le altre icone, nell\'angolo in alto a destra del foglio', async ({ page }) => {
+        const id = await createSong(page.request);
+        await page.goto(`/songs/${id}`);
+        const button = await page.locator('#music-stand-open').boundingBox();
+        const remove = await page.locator('main button[aria-label="Elimina"]').boundingBox();
+        const area = await page.locator('.tab-paper').locator('..').boundingBox();
+        expect(button.y).toBeGreaterThanOrEqual(remove.y + remove.height);
+        expect(button.y - area.y).toBeLessThan(20);
+        expect(area.x + area.width - (button.x + button.width)).toBeLessThan(20);
+        await expect(page.locator('#music-stand-open')).toHaveAttribute('title', 'Modalità leggio');
+        const icon = await page.locator('#music-stand-open svg').boundingBox();
+        expect(icon.width).toBeGreaterThanOrEqual(40); // il doppio delle altre icone (20 px)
+        expect(icon.height).toBeGreaterThanOrEqual(40);
+    });
+
+    test('04 §2 il leggio riempie la finestra e mostra mezza pagina, con tutto il foglio (righe automatiche comprese)', async ({ page }) => {
+        const id = await longSong(page.request);
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await expect(stand(page)).toBeVisible();
+        const viewport = page.viewportSize();
+        const box = await stand(page).boundingBox();
+        expect(box).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+        const pageBox = await stand(page).locator('.tab-page').first().boundingBox();
+        const expected = Math.min(2 * viewport.height, ((viewport.width - 32) * 29.7) / 21);
+        expect(Math.abs(pageBox.height - expected)).toBeLessThan(2);
+        await expect(stand(page).locator('.tab-sheet')).toContainText('Queen - Leggio');
+        await expect(stand(page).locator('.tab-sheet')).toContainText('G|---199---|');
+        await expect(stand(page).locator('.tab-page')).toHaveCount(await page.locator('[data-paginate] .tab-page').count());
+    });
+
+    test('04 §2 si parte fermi, dall\'inizio e alla velocità 2; − e + (pulsanti o tasti) vanno da 1 a 3', async ({ page }) => {
+        const id = await longSong(page.request);
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        const speed = stand(page).locator('[data-stand-speed]');
+        const faster = stand(page).getByRole('button', { name: 'Più veloce' });
+        const slower = stand(page).getByRole('button', { name: 'Più lento' });
+        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible();
+        await expect(speed).toHaveText('Velocità 2');
+        expect(await scrollTop(page)).toBe(0);
+        await faster.click();
+        await expect(speed).toHaveText('Velocità 3');
+        await expect(faster).toBeDisabled();
+        await page.keyboard.press('+');
+        await expect(speed).toHaveText('Velocità 3');
+        await page.keyboard.press('-');
+        await page.keyboard.press('-');
+        await expect(speed).toHaveText('Velocità 1');
+        await expect(slower).toBeDisabled();
+        await slower.click({ force: true });
+        await expect(speed).toHaveText('Velocità 1');
+        // Riaprendo si riparte dalla 2.
+        await page.keyboard.press('Escape');
+        await page.locator('#music-stand-open').click();
+        await expect(speed).toHaveText('Velocità 2');
+    });
+
+    test('04 §2 spazio avvia e mette in pausa come il pulsante; velocità 15, 30 e 45 righe al minuto', async ({ page }) => {
+        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+        const id = await longSong(page.request);
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
+        const lines = await tenLines(page);
+
+        await page.keyboard.press('-'); // velocità 1
+        await page.keyboard.press(' ');
+        await expect(stand(page).getByRole('button', { name: 'Pausa' })).toBeVisible();
+        await page.clock.runFor(40_000); // 40 secondi a 15 righe al minuto = 10 righe
+        const first = await scrollTop(page);
+        expect(Math.abs(first - lines) / lines).toBeLessThan(0.03);
+
+        await page.keyboard.press(' ');
+        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible();
+        await page.clock.runFor(10_000);
+        expect(await scrollTop(page)).toBe(first);
+
+        await page.keyboard.press('+');
+        await page.keyboard.press('+'); // velocità 3
+        await stand(page).getByRole('button', { name: 'Avvia' }).click();
+        await page.clock.runFor(40_000); // 40 secondi a 45 righe al minuto = 30 righe
+        expect(Math.abs((await scrollTop(page)) - first - 3 * lines) / (3 * lines)).toBeLessThan(0.03);
+
+        await page.keyboard.press('-'); // velocità 2: 20 righe in 40 secondi
+        const before = await scrollTop(page);
+        await page.clock.runFor(40_000);
+        expect(Math.abs((await scrollTop(page)) - before - 2 * lines) / (2 * lines)).toBeLessThan(0.03);
+    });
+
+    test('04 §2 a fine foglio si ferma; play riparte dall\'inizio', async ({ page }) => {
+        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+        const id = await createSong(page.request); // brano corto: poche righe da scorrere
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
+        await page.keyboard.press(' ');
+        await page.clock.runFor(30 * 60_000);
+        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible();
+        const end = await stand(page).evaluate((element) => element.scrollHeight - element.clientHeight);
+        expect(Math.abs((await scrollTop(page)) - end)).toBeLessThanOrEqual(1);
+        await page.keyboard.press(' ');
+        await page.clock.runFor(100);
+        expect(await scrollTop(page)).toBeLessThan(end / 2);
+    });
+
+    test('04 §2 "Torna all\'inizio" (pulsante o Home) riporta all\'inizio del foglio e non cambia avvia / pausa', async ({ page }) => {
+        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+        const id = await longSong(page.request);
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
+        const start = stand(page).getByRole('button', { name: 'Torna all\'inizio' });
+        await expect(start).toHaveAttribute('title', 'Torna all\'inizio (Home)');
+
+        await page.keyboard.press(' ');
+        await page.clock.runFor(20_000);
+        expect(await scrollTop(page)).toBeGreaterThan(100);
+        await start.click();
+        expect(await scrollTop(page)).toBe(0);
+        await expect(stand(page).getByRole('button', { name: 'Pausa' })).toBeVisible(); // continua a scorrere
+        await page.clock.runFor(2000);
+        expect(await scrollTop(page)).toBeGreaterThan(0);
+
+        await page.keyboard.press(' '); // pausa
+        await stand(page).evaluate((element) => { element.scrollTop = 1500; });
+        await page.keyboard.press('Home');
+        expect(await scrollTop(page)).toBe(0);
+        await expect(stand(page).getByRole('button', { name: 'Avvia' })).toBeVisible(); // resta in pausa
+    });
+
+    test('04 §2 scorrendo a mano mentre va, riparte da lì', async ({ page }) => {
+        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+        const id = await longSong(page.request);
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
+        await page.keyboard.press(' ');
+        await page.clock.runFor(1000);
+        await stand(page).evaluate((element) => { element.scrollTop = 2000; });
+        await page.clock.runFor(1000);
+        const now = await scrollTop(page);
+        expect(now).toBeGreaterThan(2000);
+        expect(now).toBeLessThan(2200);
+    });
+
+    test('04 §2 mentre scorre i comandi si nascondono e ricompaiono muovendo il mouse', async ({ page }) => {
+        await page.clock.install({ time: new Date('2026-12-16T10:00:00') });
+        const id = await longSong(page.request);
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await page.clock.pauseAt(new Date('2026-12-16T11:00:00'));
+        const controls = stand(page).locator('[data-stand-controls]');
+        await page.clock.runFor(5000);
+        await expect(controls).not.toHaveClass(/opacity-0/); // da fermi restano
+        await page.keyboard.press(' ');
+        await page.clock.runFor(3000);
+        await expect(controls).toHaveClass(/opacity-0/);
+        await expect(stand(page)).toHaveClass(/cursor-none/);
+        await page.mouse.move(200, 200);
+        await page.mouse.move(220, 210);
+        await expect(controls).not.toHaveClass(/opacity-0/);
+        await expect(stand(page)).not.toHaveClass(/cursor-none/);
+    });
+
+    test('04 §2 Esc e ✕ chiudono il leggio e restano sull\'anteprima; un altro Esc torna all\'elenco', async ({ page }) => {
+        const id = await createSong(page.request);
+        await page.goto(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await page.keyboard.press('Escape');
+        await expect(stand(page)).toBeHidden();
+        await expect(page).toHaveURL(`/songs/${id}`);
+        await page.locator('#music-stand-open').click();
+        await stand(page).getByRole('button', { name: 'Esci dalla modalità leggio' }).click();
+        await expect(stand(page)).toBeHidden();
+        await page.keyboard.press('Escape');
+        await expect(page).toHaveURL('/songs');
     });
 });
 

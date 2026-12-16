@@ -59,7 +59,7 @@ Fa eccezione il §4 di questo file, che contiene regole di lavoro e non descrive
 | Server | **Node.js** (≥ 22.13) con **Express 5** | JavaScript (moduli ES), senza compilazione per il server |
 | Pagine | Funzioni JavaScript che restituiscono HTML (`server/views`) + **Tailwind CSS 4** (via Vite) | Template tag `html\`…\`` di `server/html.js`, che fa l'escaping di tutto ciò che si inserisce |
 | Editor del foglio | **Tiptap 3** (`@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-text-style`, `@tiptap/extension-text-align`, `@tiptap/extension-highlight`; MIT) | Caricato solo nelle pagine del form (`resources/js/tab-editor.js` e la cartella `resources/js/tab-editor/`) |
-| JavaScript nelle pagine | Nessun'altra libreria | `resources/js/tab-pages.js` (pagine A4 di form e anteprima), `resources/js/library.js` (spunte e barra della selezione nella Libreria) e `resources/js/app.js` (tema, menu Opzioni, finestre degli aggiornamenti e del ripristino, stampa, menu "Scarica / esporta", Esc nell'anteprima). Ordinamento, riga cliccabile e conferme funzionano senza JavaScript |
+| JavaScript nelle pagine | Nessun'altra libreria | `resources/js/tab-pages.js` (pagine A4 di form e anteprima), `resources/js/library.js` (spunte e barra della selezione nella Libreria), `resources/js/music-stand.js` (modalità leggio) e `resources/js/app.js` (tema, menu Opzioni, finestre degli aggiornamenti e del ripristino, stampa, menu "Scarica / esporta", Esc nell'anteprima). Ordinamento, riga cliccabile e conferme funzionano senza JavaScript |
 | Database | **SQLite**, modulo `node:sqlite` di Node | File unico `Documenti\Tab Manager\database.sqlite` (vedi `06-export-e-backup.md`, §2) |
 | Export .docx | **docx** (MIT) | Documento creato in memoria |
 | Export .pdf | **Microsoft Edge** senza finestra (`--headless --print-to-pdf`) | Nessuna libreria (vedi `06-export-e-backup.md`, §1) |
@@ -70,7 +70,7 @@ Fa eccezione il §4 di questo file, che contiene regole di lavoro e non descrive
 | App desktop | **Microsoft Edge** in modalità app + script **PowerShell** | Vedi `02-installazione-e-aggiornamenti.md`, §2 |
 
 **Collegamento con Vite** (`vite.config.js`, `server/vite.js`):
-- `npm run build` compila `resources/css/app.css`, `resources/js/app.js`, `resources/js/tab-editor.js`, `resources/js/tab-pages.js` e `resources/js/library.js` in `public/build/assets` (nomi con un codice che cambia a ogni compilazione) e scrive `public/build/manifest.json`.
+- `npm run build` compila `resources/css/app.css`, `resources/js/app.js`, `resources/js/tab-editor.js`, `resources/js/tab-pages.js`, `resources/js/library.js` e `resources/js/music-stand.js` in `public/build/assets` (nomi con un codice che cambia a ogni compilazione) e scrive `public/build/manifest.json`.
 - `vite(entries)` scrive nelle pagine i tag `<link rel="stylesheet">`, `<link rel="modulepreload">` e `<script type="module">` leggendo il manifest (riletto solo se cambia). I file di `/build` si servono con cache di un anno (`immutable`).
 - `npm run dev`: il server di Vite su `http://127.0.0.1:5173` (porta fissa, `cors`); un plugin scrive il suo indirizzo in `public/hot` quando parte e lo toglie quando si chiude. Finché `public/hot` esiste, le pagine caricano `@vite/client` e i sorgenti da lì.
 - Tailwind cerca le classi anche in `server/` (`@source '../../server'` in `app.css`).
