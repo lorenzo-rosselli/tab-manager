@@ -288,7 +288,7 @@ test.describe('04 §2 Modalità leggio', () => {
         expect(close.y).toBeLessThan(40);
         expect(viewport.width - (close.x + close.width)).toBeLessThan(40);
         const order = await page.locator('[data-stand-controls] button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
-        expect(order).toEqual(['Più lento', 'Più veloce', 'Torna all\'inizio', 'Avvia', 'Rimpicciolisci', 'Ingrandisci']);
+        expect(order).toEqual(['Più lento', 'Più veloce', 'Torna all\'inizio', 'Avvia scorrimento', 'Rimpicciolisci', 'Ingrandisci']);
     });
 
     test('04 §2 si parte fermi, dall\'inizio, velocità 1 e zoom 100%; − e + (pulsanti o tasti) vanno da 1 a 5', async ({ page }) => {
@@ -296,7 +296,8 @@ test.describe('04 §2 Modalità leggio', () => {
         await page.goto(`/songs/${id}/stand`);
         await ready(page);
         const speed = page.locator('[data-stand-speed]');
-        await expect(button(page, 'Avvia')).toBeVisible();
+        await expect(button(page, 'Avvia scorrimento')).toBeVisible();
+        await expect(button(page, 'Avvia scorrimento')).toHaveAttribute('title', 'Avvia scorrimento (spazio)');
         await expect(speed).toHaveText('Velocità 1');
         await expect(page.locator('[data-stand-zoom]')).toHaveText('Zoom 100%');
         await expect(button(page, 'Più lento')).toBeDisabled();
@@ -321,10 +322,10 @@ test.describe('04 §2 Modalità leggio', () => {
         const countdown = page.locator('[data-stand-countdown]');
         await expect(countdown).toBeHidden();
         await page.keyboard.press(' ');
-        await expect(countdown).toHaveText('Parte tra 45 s');
+        await expect(countdown).toHaveText('45 s allo scorrimento');
         await expect(button(page, 'Parti subito')).toBeVisible();
         await page.clock.runFor(30_500); // il conto alla rovescia si aggiorna a ogni fotogramma
-        await expect(countdown).toHaveText('Parte tra 15 s');
+        await expect(countdown).toHaveText('15 s allo scorrimento');
         expect(await scrollTop(page)).toBe(0);
         await page.clock.runFor(15_000);
         await expect(countdown).toBeHidden();
@@ -343,8 +344,8 @@ test.describe('04 §2 Modalità leggio', () => {
         // Torna all'inizio da fermi, poi play: di nuovo l'attesa; il pulsante play la salta.
         await page.keyboard.press(' ');
         await page.keyboard.press('Home');
-        await button(page, 'Avvia').click();
-        await expect(countdown).toHaveText('Parte tra 45 s');
+        await button(page, 'Avvia scorrimento').click();
+        await expect(countdown).toHaveText('45 s allo scorrimento');
         await button(page, 'Parti subito').click();
         await expect(countdown).toBeHidden();
         await page.clock.runFor(5000);
@@ -361,7 +362,7 @@ test.describe('04 §2 Modalità leggio', () => {
         expect(Math.abs(first - lines) / lines).toBeLessThan(0.03);
 
         await page.keyboard.press(' ');
-        await expect(button(page, 'Avvia')).toBeVisible();
+        await expect(button(page, 'Avvia scorrimento')).toBeVisible();
         await page.clock.runFor(10_000);
         expect(await scrollTop(page)).toBe(first);
 
@@ -417,12 +418,12 @@ test.describe('04 §2 Modalità leggio', () => {
         await openStand(page, id);
         await playNow(page);
         await page.clock.runFor(30 * 60_000);
-        await expect(button(page, 'Avvia')).toBeVisible();
+        await expect(button(page, 'Avvia scorrimento')).toBeVisible();
         const end = await page.evaluate(() => document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight);
         expect(Math.abs((await scrollTop(page)) - end)).toBeLessThanOrEqual(1);
         await page.keyboard.press(' ');
         expect(await scrollTop(page)).toBe(0);
-        await expect(page.locator('[data-stand-countdown]')).toHaveText('Parte tra 45 s');
+        await expect(page.locator('[data-stand-countdown]')).toHaveText('45 s allo scorrimento');
     });
 
     test('04 §2 "Torna all\'inizio" (pulsante o Home) riporta all\'inizio del foglio e non cambia avvia / pausa', async ({ page }) => {
@@ -443,7 +444,7 @@ test.describe('04 §2 Modalità leggio', () => {
         await page.evaluate(() => { document.scrollingElement.scrollTop = 1500; });
         await page.keyboard.press('Home');
         expect(await scrollTop(page)).toBe(0);
-        await expect(button(page, 'Avvia')).toBeVisible(); // resta in pausa
+        await expect(button(page, 'Avvia scorrimento')).toBeVisible(); // resta in pausa
     });
 
     test('04 §2 scorrendo a mano mentre va, riparte da lì', async ({ page }) => {

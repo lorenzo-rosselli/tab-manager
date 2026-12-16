@@ -400,11 +400,11 @@ export function standPage(song, title) {
         <button type="button" data-stand-start title="Torna all'inizio (Home)" aria-label="Torna all'inizio" class="${standButton} ml-2">
             ${icon('skip-back')}
         </button>
-        <button type="button" data-stand-play title="Avvia (spazio)" aria-label="Avvia" class="${standButton}">
+        <button type="button" data-stand-play title="Avvia scorrimento (spazio)" aria-label="Avvia scorrimento" class="${standButton}">
             <span data-stand-icon="play">${icon('play')}</span>
             <span data-stand-icon="pause" hidden>${icon('pause')}</span>
         </button>
-        <span data-stand-countdown hidden class="w-28 text-sm text-amber-400 tabular-nums">Parte tra 45 s</span>
+        <span data-stand-countdown hidden class="w-40 text-sm text-amber-400 tabular-nums">45 s allo scorrimento</span>
         <button type="button" data-stand-zoom-out title="Rimpicciolisci (Ctrl −)" aria-label="Rimpicciolisci" class="${standButton} ml-2">
             ${icon('minus')}
         </button>

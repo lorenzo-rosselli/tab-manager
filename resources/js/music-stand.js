@@ -10,7 +10,7 @@
 |   impaginazione di tab-pages.js (che misura le righe senza zoom); fino ad allora il foglio non si vede;
 | - avvia / pausa con il pulsante o con la barra spaziatrice, come in un lettore multimediale. Partendo
 |   dall'inizio del foglio (la prima volta, dopo "Torna all'inizio" da fermi, dopo la fine) lo scorrimento
-|   parte dopo 45 secondi, con il conto alla rovescia accanto al pulsante; premendo di nuovo play parte subito.
+|   parte dopo 45 secondi, con il conto alla rovescia accanto al pulsante ("45 s allo scorrimento"); premendo di nuovo play parte subito.
 |   Ripartendo da una pausa a metà foglio parte subito. A fine foglio si ferma; play riparte dall'inizio;
 | - cinque velocità, in righe del foglio al minuto (una riga di Lucida Console 12 pt), così non dipendono
 |   dallo schermo né dallo zoom: 1 = 10, 2 = 15, 3 = 20, 4 = 25, 5 = 30. Si cambiano con − e + (pulsanti o
@@ -121,13 +121,13 @@ function setupMusicStand() {
     function showCountdown(time) {
         countdownLabel.hidden = !counting();
         if (counting()) {
-            countdownLabel.textContent = `Parte tra ${Math.max(0, Math.ceil((waitUntil - time) / 1000))} s`;
+            countdownLabel.textContent = `${Math.max(0, Math.ceil((waitUntil - time) / 1000))} s allo scorrimento`;
         }
     }
 
     function showPlayButton() {
         const running = playing && waitUntil === null;
-        const label = !playing ? 'Avvia' : running ? 'Pausa' : 'Parti subito';
+        const label = !playing ? 'Avvia scorrimento' : running ? 'Pausa' : 'Parti subito';
         playButton.setAttribute('aria-label', label);
         playButton.title = `${label} (spazio)`;
         playButton.querySelector('[data-stand-icon="play"]').hidden = running;
