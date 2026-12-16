@@ -12,7 +12,7 @@
 | - column-select.js  selezione a colonna (Alt + trascinamento, rotella o pulsante nella barra);
 | - page-break.js     interruzione di pagina e pagine A4 (calcolo in resources/js/tab-pages.js);
 | - paste.js          testo incollato: righe, colori, evidenziatori, font e dimensioni;
-| - toolbar.js        barra di formattazione e finestra "Info pulsanti del foglio";
+| - toolbar.js        barra di formattazione e finestra "Info pulsanti";
 | - staff.js          numero di corde e tabulatura vuota;
 | - leave-guard.js    uscita con modifiche non salvate (Annulla, Indietro, Ricarica, chiusura), Ctrl+S e un
 |                     solo invio del form.

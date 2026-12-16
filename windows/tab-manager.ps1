@@ -30,11 +30,13 @@
 
 $ErrorActionPreference = 'Stop'
 
-$root = Split-Path -Parent $PSScriptRoot   # cartella del progetto (questo file è in "windows")
-$port = 8765
+# Costanti e funzioni comuni agli script ($AppRoot, $AppPort, $EdgeProfile, Get-Node, Find-Edge, Test-Port,
+# Get-AppEdgeProcess, Get-UpdateRequest...): vedi common.ps1.
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+$root = $AppRoot                                                               # cartella del progetto
+$port = $AppPort
 $url = "http://127.0.0.1:$port"
-$edgeProfile = Join-Path $env:LOCALAPPDATA 'TabManager\Edge'
-$updateRequest = Join-Path $root 'storage\app\private\update-request.txt'   # lo scrive server\update-checker.js
 $serverLog = Join-Path $root 'storage\logs\tab-manager.log'                   # errori del server
 $server = $null
 $splash = $null
@@ -43,7 +45,7 @@ $locked = $false
 # "Lucchetto" con nome: lo tiene chi sta avviando l'app (o aggiornandola, vedi update.ps1). Un secondo
 # clic sul collegamento lo trova occupato e non fa niente. Si libera appena la finestra dell'app è
 # aperta: da lì un altro clic apre un'altra finestra, come sempre.
-$lock = New-Object System.Threading.Mutex($false, 'Local\TabManager-Avvio')
+$lock = New-Object System.Threading.Mutex($false, $StartLockName)
 
 # Secondo lucchetto, per lo spegnimento: lo tiene lo script che ha acceso il server mentre lo spegne,
 # dopo la chiusura della finestra. Un avvio che arriva in quel momento (app chiusa e riaperta subito)
@@ -59,21 +61,8 @@ function Show-Error([string] $message) {
     [System.Windows.MessageBox]::Show($message, 'Tab Manager', 'OK', 'Error') | Out-Null
 }
 
-# Vero se qualcosa risponde su host:porta. Si aspetta al massimo 250 ms: su una porta chiusa Windows
-# riprova la connessione per circa 2 secondi prima di arrendersi, mentre un server acceso risponde subito.
-function Test-Port([string] $hostName, [int] $number, [int] $timeoutMs = 250) {
-    $client = New-Object System.Net.Sockets.TcpClient
-    try {
-        return ($client.ConnectAsync($hostName, $number).Wait($timeoutMs) -and $client.Connected)
-    } catch {
-        return $false   # connessione rifiutata subito
-    } finally {
-        $client.Dispose()
-    }
-}
-
 # La finestra di Edge dell'app, se mostra già una pagina di Tab Manager (il titolo inizia con
-# "Tab-Manager", vedi App\Services\AppVersion); altrimenti [IntPtr]::Zero. Di solito la finestra è del
+# "Tab-Manager", vedi server\app-version.js); altrimenti [IntPtr]::Zero. Di solito la finestra è del
 # processo appena avviato; se Edge l'ha passata a un altro processo con lo stesso profilo, si cercano
 # anche quelli.
 function Get-AppWindow($process) {
@@ -81,9 +70,7 @@ function Get-AppWindow($process) {
     if ($process -and -not $process.HasExited) {
         $ids += $process.Id
     }
-    $ids += @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like "*$edgeProfile*" -and $_.CommandLine -notlike '*--type=*' } |
-        ForEach-Object { $_.ProcessId })
+    $ids += @(Get-AppEdgeProcess | Where-Object { $_.CommandLine -notlike '*--type=*' } | ForEach-Object { $_.ProcessId })
     foreach ($id in ($ids | Select-Object -Unique)) {
         $window = Get-Process -Id $id -ErrorAction SilentlyContinue
         if ($window -and $window.MainWindowTitle -like 'Tab-Manager*') {
@@ -146,20 +133,7 @@ function Show-AppWindow([IntPtr] $handle) {
 
 # Vero se è ancora aperta almeno una finestra/processo di Edge con il profilo di Tab Manager.
 function Test-Window {
-    $processes = Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" -ErrorAction SilentlyContinue
-    return [bool]($processes | Where-Object { $_.CommandLine -like "*$edgeProfile*" })
-}
-
-# Node.js: quello nel PATH, altrimenti quello della cartella predefinita dell'installazione. Null se manca.
-function Get-Node {
-    $node = Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
-    if (-not $node) {
-        $node = Join-Path $env:ProgramFiles 'nodejs\node.exe'
-    }
-    if (Test-Path $node) {
-        return $node
-    }
-    return $null
+    return (@(Get-AppEdgeProcess).Count -gt 0)
 }
 
 # Prende il lucchetto senza aspettare: vero se ci si riesce. Se chi lo teneva si è chiuso senza
@@ -230,27 +204,10 @@ function Wait-Stop {
     }
 }
 
-# Tag dell'aggiornamento chiesto dall'app (menu Opzioni → "Cerca aggiornamenti" → Sì), oppure null.
-# Il file si cancella appena letto. Il tag deve essere fatto solo di numeri e punti (es. "v1.0.5"),
-# perché finisce nella riga di comando di update.ps1; sul computer di sviluppo non vale mai.
-function Get-UpdateRequest {
-    if (-not (Test-Path $updateRequest)) {
-        return $null
-    }
-    $tag = (Get-Content $updateRequest -Raw -ErrorAction SilentlyContinue)
-    Remove-Item $updateRequest -Force -ErrorAction SilentlyContinue
-    $tag = if ($tag) { $tag.Trim() } else { '' }
-    if ($tag -notmatch '^v?\d+(\.\d+)*$' -or (Test-Path (Join-Path $root '.git'))) {
-        return $null
-    }
-    return $tag
-}
-
 # Chiude le finestre dell'app (Edge con il profilo di Tab Manager): prima chiedendo a Edge di
 # chiudersi, come con la X; dopo 5 secondi chiude per forza quello che resta.
 function Close-Window {
-    $ids = @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like "*$edgeProfile*" } | ForEach-Object { $_.ProcessId })
+    $ids = @(Get-AppEdgeProcess | ForEach-Object { $_.ProcessId })
     foreach ($id in $ids) {
         $process = Get-Process -Id $id -ErrorAction SilentlyContinue
         if ($process -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
@@ -308,10 +265,7 @@ try {
         throw "Node.js non trovato.`nRilancia ""Installa Tab Manager.cmd"", che lo installa."
     }
 
-    $edge = @(
-        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
-        "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
-    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $edge = Find-Edge
     if (-not $edge) {
         throw 'Microsoft Edge non trovato.'
     }
@@ -334,7 +288,7 @@ try {
     if (-not $running) {
         Set-Splash 'Tab Manager' 'Avvio del server'
         # Una richiesta di aggiornamento rimasta da una chiusura non regolare non vale più.
-        Remove-Item $updateRequest -Force -ErrorAction SilentlyContinue
+        Remove-Item $UpdateRequestFile -Force -ErrorAction SilentlyContinue
         $server = Start-Process -FilePath $node -WindowStyle Hidden -PassThru -WorkingDirectory $root `
             -ArgumentList @('--disable-warning=ExperimentalWarning', 'server\server.js', '--port', "$port")
 
@@ -362,7 +316,7 @@ try {
 
     $edgeProcess = Start-Process -FilePath $edge -PassThru -ArgumentList @(
         "--app=$url",
-        "--user-data-dir=`"$edgeProfile`"",
+        "--user-data-dir=`"$EdgeProfile`"",
         "--window-size=$width,$height",
         "--window-position=$left,$top",
         '--no-first-run',

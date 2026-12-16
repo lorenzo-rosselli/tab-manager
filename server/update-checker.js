@@ -13,6 +13,8 @@
 | - check(): la ricerca a mano (pulsante dell'intestazione o menu Opzioni → "Cerca aggiornamenti"),
 |   che scarica sempre l'elenco aggiornato.
 | - releases(): la finestra "Info aggiornamenti".
+| - saveUpdateNotes(): a fine aggiornamento salva le note della Release installata (le chiede
+|   windows\update.ps1 con server/cli.js).
 | - requestInstall(): scrive il tag scelto in storage/app/private/update-request.txt. Lo script che
 |   ha aperto l'app (windows\tab-manager.ps1) controlla quel file ogni due secondi: quando lo trova
 |   chiude la finestra, spegne il server e avvia windows\update.ps1. Il server non avvia programmi
@@ -220,6 +222,35 @@ export async function releases() {
             };
         }),
     };
+}
+
+/*
+| Note della Release appena installata, per la finestra "Tab-Manager aggiornato alla versione …!": le
+| scarica da GitHub (al massimo 10 secondi) e le scrive con il tag in storage/app/private/update-notes.json,
+| che pullNotes() (update-notes.js) legge alla prima pagina. Se GitHub non risponde il file si scrive lo
+| stesso, con le note vuote (la finestra compare con il solo titolo). La chiama windows\update.ps1 alla fine
+| dell'aggiornamento, con "node server/cli.js save-update-notes --tag=<tag>". Vero se ha trovato le note.
+*/
+export async function saveUpdateNotes(tag) {
+    if (!TAG.test(tag)) {
+        throw new Error(`Tag non valido: ${tag}`);
+    }
+    let notes = '';
+    try {
+        const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/tags/${tag}`, {
+            headers: { 'User-Agent': 'TabManager', Accept: 'application/vnd.github+json' },
+            signal: AbortSignal.timeout(TIMEOUT * 1000),
+        });
+        if (response.ok) {
+            notes = String((await response.json())?.body ?? '');
+        }
+    } catch {
+        // senza note: la finestra mostra solo il titolo
+    }
+    const file = privatePath('update-notes.json');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ version: tag, notes }));
+    return notes.trim() !== '';
 }
 
 // Lascia la richiesta di installare tag a windows\tab-manager.ps1.

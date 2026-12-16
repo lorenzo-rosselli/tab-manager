@@ -2,9 +2,9 @@
 |--------------------------------------------------------------------------
 | Note dell'ultimo aggiornamento automatico, da mostrare una sola volta
 |--------------------------------------------------------------------------
-| Dopo un aggiornamento riuscito, windows\update.ps1 scrive in storage/app/private/update-notes.json
-| il tag della Release di GitHub (es. "v1.1.0") e le sue note (il testo della sezione
-| "Release notes", in Markdown). Alla prima pagina aperta il layout legge il file con pullNotes(),
+| Dopo un aggiornamento riuscito, windows\update.ps1 fa scrivere in storage/app/private/update-notes.json
+| (con "node server/cli.js save-update-notes", vedi saveUpdateNotes() in update-checker.js) il tag della
+| Release di GitHub (es. "v1.1.0") e le sue note (il testo della sezione "Release notes", in Markdown). Alla prima pagina aperta il layout legge il file con pullNotes(),
 | che lo cancella subito: la finestra "Tab-Manager aggiornato..." compare una volta sola.
 |
 | notesToHtml() converte le note da Markdown in HTML con la libreria markdown-it: l'HTML scritto a

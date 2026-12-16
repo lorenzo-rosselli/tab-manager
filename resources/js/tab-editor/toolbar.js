@@ -1,6 +1,6 @@
 /*
 |--------------------------------------------------------------------------
-| Foglio: barra di formattazione e finestra "Info pulsanti del foglio"
+| Foglio: barra di formattazione e finestra "Info pulsanti"
 |--------------------------------------------------------------------------
 | Fa parte dell'editor del foglio (resources/js/tab-editor.js).
 | - La barra applica font, dimensione, grassetto, corsivo, sottolineato, colore ed evidenziatore alla parte
@@ -8,7 +8,7 @@
 |   si trova il cursore.
 | - Le tavolozze dei colori si chiudono cliccando fuori o con Esc. Esc non fa uscire dal form,
 |   così non si perdono le modifiche per sbaglio.
-| - Icona "i" accanto all'etichetta "Tabulatura": apre la finestra "Info pulsanti del foglio", con le
+| - Icona "i" accanto all'etichetta "Tabulatura": apre la finestra "Info pulsanti", con le
 |   scorciatoie da tastiera e la spiegazione di interruzione di pagina, tabulatura vuota, sovrascrittura e
 |   selezione a colonna.
 */
@@ -16,7 +16,7 @@
 export const DEFAULT_FONT = 'Lucida Console';
 export const DEFAULT_SIZE = 12;
 
-// Collega i pulsanti della barra (toolbar) all'editor e la finestra "Info pulsanti del foglio".
+// Collega i pulsanti della barra (toolbar) all'editor e la finestra "Info pulsanti".
 // Restituisce refreshToolbar, da chiamare a ogni transazione dell'editor.
 export function setupToolbar(editor, toolbar) {
     const fontSelect = document.getElementById('tab-font');
@@ -114,7 +114,7 @@ export function setupToolbar(editor, toolbar) {
         });
     }
 
-    /* ---------------- Finestra "Info pulsanti del foglio" ---------------- */
+    /* ---------------- Finestra "Info pulsanti" ---------------- */
 
     // Come "Info aggiornamenti": si chiude con la X, con Esc (lo fa il <dialog>) o cliccando fuori.
     const helpDialog = document.getElementById('tab-help-dialog');

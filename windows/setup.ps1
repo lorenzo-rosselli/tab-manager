@@ -6,12 +6,12 @@
 |  1. Node.js (versione LTS, con winget, già presente in Windows 11), se manca o è più vecchio della
 |     22.13: è il motore dell'app (server, archivio SQLite incluso) e serve a compilare l'interfaccia;
 |  2. la configurazione (.env, solo la prima volta);
-|  3. l'archivio dei brani in Documenti\Tab Manager\database.sqlite, fuori dalla cartella dell'app
-|     (scritto nel .env come DB_DATABASE): l'app si può cancellare, riscaricare e aggiornare senza
-|     perdere i brani;
+|  3. le cartelle dell'archivio dei brani, Documenti\Tab Manager e la sua cartella Backup;
 |  4. le librerie (npm install) e l'interfaccia compilata (npm run build);
-|  5. l'archivio: prima di aggiornarlo ne fa una copia in Documenti\Tab Manager\Backup, poi esegue
-|     le migrazioni nuove; la prima volta lo crea vuoto;
+|  5. l'archivio in Documenti\Tab Manager\database.sqlite, fuori dalla cartella dell'app: il percorso
+|     va nel .env come DB_DATABASE (node server\cli.js set-database), così l'app si può cancellare,
+|     riscaricare e aggiornare senza perdere i brani; prima di aggiornarlo ne fa una copia nella
+|     cartella Backup, poi esegue le migrazioni nuove; la prima volta lo crea vuoto;
 |  6. il collegamento "Tab Manager" sul desktop e nella cartella dell'app;
 |  7. avvia l'app.
 |
@@ -25,35 +25,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Disattiva la "Modifica rapida" di questa finestra del terminale. Con la modifica rapida accesa, un
-# clic nella finestra inizia una selezione di testo e Windows mette in pausa lo script finché non si
-# preme un tasto: sembra bloccato. Vale solo per questa finestra; se non riesce, si va avanti lo stesso.
-try {
-    Add-Type -Namespace TabManager -Name ConsoleMode -MemberDefinition @'
-[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int nStdHandle);
-[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr hConsole, out uint mode);
-[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr hConsole, uint mode);
-'@
-    $consoleInput = [TabManager.ConsoleMode]::GetStdHandle(-10)   # STD_INPUT_HANDLE
-    $consoleMode = [uint32] 0
-    if ([TabManager.ConsoleMode]::GetConsoleMode($consoleInput, [ref] $consoleMode)) {
-        # toglie ENABLE_QUICK_EDIT_MODE (0x40); ENABLE_EXTENDED_FLAGS (0x80) serve perché la modifica valga
-        [void] [TabManager.ConsoleMode]::SetConsoleMode($consoleInput, ($consoleMode -band -bnot 0x40) -bor 0x80)
-    }
-} catch {
-}
+# Costanti e funzioni comuni agli script ($AppRoot, Write-Step, Disable-QuickEdit...): vedi common.ps1.
+. (Join-Path $PSScriptRoot 'common.ps1')
 
-$root = Split-Path -Parent $PSScriptRoot   # cartella dell'app
+# Un clic nella finestra del terminale non deve mettere in pausa lo script (vedi common.ps1).
+Disable-QuickEdit
+
+$root = $AppRoot   # cartella dell'app
 $dataDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Tab Manager'   # anche con Documenti su OneDrive
 $database = Join-Path $dataDir 'database.sqlite'
 $backupDir = Join-Path $dataDir 'Backup'
 $minimumNode = [Version] '22.13.0'   # la prima versione con il modulo SQLite (node:sqlite) senza opzioni
 Set-Location $root
-
-function Write-Step([string] $text) {
-    Write-Host ''
-    Write-Host "==> $text" -ForegroundColor Cyan
-}
 
 # Rilegge il PATH di sistema e dell'utente: i programmi appena installati lo modificano.
 function Update-Path {
@@ -85,32 +68,9 @@ function Invoke-Checked([string] $file, [string[]] $arguments) {
     }
 }
 
-# Comandi dell'archivio dei brani (server\cli.js): migrate, backup.
+# Comandi di server\cli.js: set-database, migrate, backup. Si ferma se non riescono.
 function Invoke-Cli([string[]] $arguments) {
     Invoke-Checked 'node.exe' (@('--disable-warning=ExperimentalWarning', 'server\cli.js') + $arguments)
-}
-
-# Valore di una variabile nel file .env (null se manca o è commentata).
-function Get-EnvValue([string] $name) {
-    $line = Get-Content '.env' | Where-Object { $_ -match "^\s*$name\s*=" } | Select-Object -First 1
-    if (-not $line) {
-        return $null
-    }
-    return ($line -replace "^\s*$name\s*=\s*", '').Trim().Trim('"', "'")
-}
-
-# Scrive DB_DATABASE nel .env (toglie le righe DB_DATABASE vecchie, anche commentate). Il percorso va
-# tra apici (contiene spazi) e con le barre "/", che Node accetta anche su Windows.
-function Set-DatabasePath([string] $path) {
-    $value = $path -replace '\\', '/'
-    $lines = @(Get-Content '.env' | Where-Object { $_ -notmatch '^\s*#?\s*DB_DATABASE\s*=' })
-    $lines += "DB_DATABASE='$value'"
-    [System.IO.File]::WriteAllLines((Join-Path $root '.env'), [string[]] $lines)   # UTF-8 senza BOM
-}
-
-# Stesso percorso? (maiuscole, barre e percorsi relativi non contano)
-function Test-SamePath([string] $a, [string] $b) {
-    return [System.IO.Path]::GetFullPath($a).TrimEnd('\') -ieq [System.IO.Path]::GetFullPath($b).TrimEnd('\')
 }
 
 try {
@@ -164,19 +124,18 @@ try {
         Copy-Item '.env.example' '.env'
     }
 
-    # 3. Archivio dei brani in Documenti\Tab Manager, fuori dalla cartella dell'app.
+    # 3. Cartelle dell'archivio dei brani in Documenti\Tab Manager, fuori dalla cartella dell'app.
     New-Item -ItemType Directory -Force -Path $dataDir, $backupDir | Out-Null
-    if (-not ((Get-EnvValue 'DB_DATABASE') -and (Test-SamePath (Get-EnvValue 'DB_DATABASE') $database))) {
-        Set-DatabasePath $database
-    }
-    Write-Host "Archivio dei brani: $database"
 
     # 4. Librerie e interfaccia
     Write-Step "Scarico le librerie e compilo l'interfaccia (npm)..."
     Invoke-Checked 'npm.cmd' @('install', '--no-fund', '--no-audit')
     Invoke-Checked 'npm.cmd' @('run', 'build')
 
-    # 5. Archivio (prima di aggiornarlo, una copia nella cartella Backup)
+    # 5. Archivio: il percorso nel .env (DB_DATABASE, solo se cambia), poi, prima di aggiornarlo, una
+    #    copia nella cartella Backup e le migrazioni nuove.
+    Invoke-Cli @('set-database', $database)
+    Write-Host "Archivio dei brani: $database"
     if (-not (Test-Path $database)) {
         Write-Step "Creo l'archivio dei brani: $database"
         Invoke-Cli @('migrate')

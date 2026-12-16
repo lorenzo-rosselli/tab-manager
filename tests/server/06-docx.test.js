@@ -1,5 +1,5 @@
 /*
-| Specifiche: docs/06-export-e-backup.md, §1 "Generazione dei file .docx e .pdf" (server/docx.js, nomi dei file).
+| Specifiche: docs/06-export-e-backup.md, §1 "File .docx e .pdf" (server/docx.js, nomi dei file).
 | Il file .docx si apre come ZIP e si controlla il suo word/document.xml (e word/styles.xml).
 */
 
