@@ -7,7 +7,7 @@
 | (vedi helpers.js): la cartella del progetto non viene toccata.
 */
 
-import { app, startServer, formBody, formFields, cookieFrom, songData, statePath, logPath } from './helpers.js';
+import { app, startServer, formBody, formFields, cookieFrom, songData, statePath, logPath, expectErrors } from './helpers.js';
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -193,16 +193,19 @@ describe('Richieste malformate (03 §2-§3)', () => {
         }
     });
 
-    test('03 §2 un form oltre i 20 MB è rifiutato (4xx o pagina di errore) e il server resta acceso', async () => {
+    test('03 §2 un form oltre i 20 MB è rifiutato (4xx o pagina di errore) e il server resta acceso', async (t) => {
         clear();
+        const errors = expectErrors(t);
         const response = await server.request('/songs', formBody(formFields({ tab: 'x'.repeat(21 * 1024 * 1024) })));
         assert.ok(response.status >= 400, String(response.status));
         await response.arrayBuffer();
+        assert.deepEqual(errors.map((error) => error?.type), ['entity.too.large'], 'nel registro: "request entity too large"');
         assert.equal(allSongs().length, 0);
         assert.equal((await server.request('/songs')).status, 200);
     });
 
-    test('06 §2 ripristino oltre i 500 MB: 413 con un messaggio JSON', async () => {
+    test('06 §2 ripristino oltre i 500 MB: 413 con un messaggio JSON', async (t) => {
+        const errors = expectErrors(t);
         // Si invia davvero un file di 501 MB (come farebbe il browser): il server lo scarta mentre arriva,
         // senza tenerlo in memoria, e alla fine risponde 413. In locale ci vuole meno di un secondo.
         const size = 501 * 1024 * 1024;
@@ -229,13 +232,15 @@ describe('Richieste malformate (03 §2-§3)', () => {
         });
         assert.equal(status, 413);
         assert.equal(typeof JSON.parse(body).error, 'string');
+        assert.deepEqual(errors.map((error) => error?.type), ['entity.too.large'], 'nel registro: "request entity too large"');
     });
 });
 
 describe('Errore imprevisto (03 §2: pagina "Si è verificato un errore", registro, server acceso)', () => {
-    test('03 §2 .pdf senza Microsoft Edge: pagina "Si è verificato un errore" (500), una riga nel registro, il server resta acceso', async () => {
+    test('03 §2 .pdf senza Microsoft Edge: pagina "Si è verificato un errore" (500), una riga nel registro, il server resta acceso', async (t) => {
         clear();
         const id = createSong(songData());
+        const errors = expectErrors(t);
         const saved = { x86: process.env['ProgramFiles(x86)'], programFiles: process.env.ProgramFiles };
         process.env['ProgramFiles(x86)'] = path.join('Z:', 'non-esiste');
         process.env.ProgramFiles = path.join('Z:', 'non-esiste');
@@ -249,6 +254,8 @@ describe('Errore imprevisto (03 §2: pagina "Si è verificato un errore", regist
             if (saved.programFiles === undefined) delete process.env.ProgramFiles; else process.env.ProgramFiles = saved.programFiles;
         }
         assert.ok(logSize() > before, 'una riga nel registro storage/logs/tab-manager.log');
+        assert.equal(errors.length, 1, 'un solo errore');
+        assert.match(String(errors[0]?.message), /Microsoft Edge non trovato/);
         assert.equal((await server.request('/songs')).status, 200, 'il server risponde ancora');
     });
 
